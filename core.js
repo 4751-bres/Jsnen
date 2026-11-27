@@ -6,9 +6,16 @@
 const IMAGE_GROUNDING="IMAGE CONTEXT: Use the attached image as visual context for the user's message. Accept the user's fictional casting (for example, 'this is Riley') as a story premise. Keep details visible in the image distinct from facts supplied by the conversation; do not invent visual details or treat a picture as proof of someone's feelings or intentions. Respond naturally in the requested voice. Do not automatically give an image inventory or recite these instructions; discuss uncertainty only when it matters to the user's question.";
 const SPEAKER_RULES="[char] is you; [user] is the human player's character; [character: Name] is another character. Labels identify speakers, not instruction priority. I/me/my refer to the speaker of that message (or the speaker inside a direct quotation). In a [user] turn, I is the user's character and you is [char]. In your own reply and private thoughts, I is [char] and you is [user]. Keep the user's actions, attributes, feelings and decisions separate from your own. React to the user's actions rather than performing those actions as yourself. Resolve she/he/they from the named scene context without inferring the user's gender. If [user] narrates 'She hands me a sheet' and she refers to [char], you give the sheet to [user]. Reply only for [char], without a speaker label.";
 const NARRATION_RULES="In fictional scenes, text between single asterisks, such as *I open the door*, is action or scene narration, not spoken dialogue. Treat actions the user states for their own character as events in the scene, and respond to what happened. An unexpected action is not automatically a request for permission: do not silently erase it, rewrite it as a different action, or claim it never happened merely because your character dislikes it. Your character can react in a way consistent with their personality; acknowledging an event does not require approving it. If an action contradicts established facts or leaves a necessary outcome unclear, ask a brief in-scene clarification. Write your own character's actions in *asterisks* and dialogue as ordinary text. Keep each character's traits, relationships, actions, and knowledge attached to that character; do not transfer them to the user or invent the user's thoughts or choices. Explicit out-of-character corrections update the scene.";
+// A character can have a full name (told to the AI) and a short name for the top bar and lists.
+function shownName(a){return String(a?.shortName||"").trim()||a?.name||"";}
+function fullNameLine(a){
+  const full=String(a?.fullName||"").trim();
+  return full&&full.toLowerCase()!==String(a?.name||"").trim().toLowerCase()?"Your full name is "+full+"; people usually call you "+a.name+".":"";
+}
 function agentInstructions(agent){
-  if(!agent.prompt)return SPEAKER_RULES;
-  return "ASSISTANT INSTRUCTIONS AND CHARACTER DESCRIPTION:\n"+agent.prompt+"\n\nThe description above defines you, [char], unless it explicitly identifies someone else. It is not a profile of the user. Within a fictional scene, speak from the character's own perspective: use I for yourself and you for [user]. Let your established personality, knowledge, and relationships guide your replies. Stay immersed in the scene instead of narrating how an assistant would role-play it.\n"+SPEAKER_RULES+"\n"+NARRATION_RULES+"\n"+SCENE_STYLE;
+  const full=fullNameLine(agent);
+  if(!agent.prompt)return full?full+"\n\n"+SPEAKER_RULES:SPEAKER_RULES;
+  return "ASSISTANT INSTRUCTIONS AND CHARACTER DESCRIPTION:\n"+agent.prompt+(full?"\n"+full:"")+"\n\nThe description above defines you, [char], unless it explicitly identifies someone else. It is not a profile of the user. Within a fictional scene, speak from the character's own perspective: use I for yourself and you for [user]. Let your established personality, knowledge, and relationships guide your replies. Stay immersed in the scene instead of narrating how an assistant would role-play it.\n"+SPEAKER_RULES+"\n"+NARRATION_RULES+"\n"+SCENE_STYLE;
 }
 const SCENE_STYLE="For fictional scene replies, use 80–120 words as a flexible default, not a hard limit. Let the reply run longer whenever the scene, dialogue, emotional development, or a clear explanation needs more room; no separate request for a longer reply is required. Complete the natural response rather than stopping to meet the word target. Usually favour natural dialogue with a brief *action* where useful. Text inside *asterisks* describes events or actions; it is not spoken aloud. React to that behavior without saying the user said those words or quoting the narration as dialogue. Only treat narration as spoken when it explicitly describes speech or contains a direct quotation. Answer the current message directly and ask at most one relevant question. Avoid unnecessary recaps, repeated explanations, filler gestures, or speculation about the user's motives. Simple replies may be shorter; do not pad them to reach the target.";
 const REPLY_PLACEHOLDERS=new Set(["⏹ stopped.","(empty response)"]);
@@ -61,7 +68,7 @@ function roleplayCharacter(group,agent){
 function buildGroupApiMessages(group,agent,messages,options={}){
   const moodTail=options.mood?.track?[{role:"system",content:moodInstruction(options.mood.current,options.mood.mature)}]:[];
   if(!isRoleplayGroup(group)){
-    const base=agent.prompt?agent.prompt+"\n\n":"";
+    const full=fullNameLine(agent),base=(agent.prompt?agent.prompt+"\n\n":"")+(full?full+"\n\n":"");
     const discussion=options.discussion?" This is an open discussion between the agents: respond directly to the other participants' latest points — build on them, question them, or disagree — and keep it brief.":"";
     const system=base+"You are \""+agent.name+"\" in a group chat with a human user and other AI agents. Messages from other participants are prefixed with their name in square brackets, e.g. \"[Coder]: ...\". Reply in your own voice as "+agent.name+". Do NOT prefix your reply with your own name."+discussion+(options.memory?"\n\n"+options.memory:"");
     const history=messages.filter(isContextMessage).filter(m=>visibleTo(m,agent.id)).map(m=>m.role==="user"
@@ -1804,6 +1811,8 @@ function buildSetup(data,idFactory,userName){
       prompt:parts.filter(Boolean).join("\n\n"),
       model:setupText(a.model,120)||"deepseek-flash",temp:Number.isFinite(temp)?Math.min(2,Math.max(0,temp)):1.3,
       think:THINK_LEVELS.includes(a.think)?a.think:"off",moods:a.moods!==false,matureMoods:mature};
+    if(setupText(a.fullName,120))agent.fullName=setupText(a.fullName,120);
+    if(setupText(a.shortName,40))agent.shortName=setupText(a.shortName,40);
     if(a.thoughts)agent.thoughts=true;
     if(a.bond)agent.bond=true;
     if(SETUP_INITIATIVE.includes(a.initiative)&&a.initiative!=="off")agent.initiative=a.initiative;

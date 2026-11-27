@@ -314,13 +314,13 @@ function refreshHeader(){
     $("#input").placeholder=roleplay?"Continue the scene, or @name…":"Message the group, or @name…";
   }else{
     const a=curAgent();
-    $("#hAgent").textContent=a.name;
+    $("#hAgent").textContent=shownName(a);
     const p=providerFor(a);
     $("#hSub").textContent=(a.provider&&p.id?p.name+" · ":"")+(a.model||p.model||store.model)+(a.think&&a.think!=="off"?" · thinking "+a.think:" · temp "+a.temp)+usedText;
     $("#input").placeholder="Message your agent…";
   }
 }
-function memberLabel(group,agent){return isRoleplayGroup(group)?roleplayCharacter(group,agent).name:agent.name;}
+function memberLabel(group,agent){return isRoleplayGroup(group)?roleplayCharacter(group,agent).name:shownName(agent);}
 function renderResponders(){
   const bar=$("#responders");
   if(!isGroup()){bar.style.display="none";bar.innerHTML="";return;}
@@ -500,7 +500,12 @@ const expandedReasoning=new WeakSet();
 const CHAT_BATCH=40;
 let chatChapterEls=new Map(),chatDividers=new Map(),chatRows=new WeakMap(),chatViewId=null,chatVisibleStart=0,chatFollowing=true,streamPaintTimer=null,streamPaintTarget=null;
 function isChatNearBottom(c){return c.scrollHeight-c.clientHeight-c.scrollTop<100;}
-function updateLatestButton(){$("#jumpToLatest").hidden=chatFollowing;}
+function updateLatestButton(){$("#jumpToLatest").hidden=chatFollowing;if(!chatFollowing)placeLatestButton();}
+function placeLatestButton(){
+  const r=$("#chat").getBoundingClientRect(),h=document.documentElement.clientHeight||window.innerHeight;
+  $("#jumpToLatest").style.bottom=Math.max(12,Math.round(h-r.bottom)+12)+"px";
+}
+if(typeof ResizeObserver==="function")new ResizeObserver(()=>{if(!$("#jumpToLatest").hidden)placeLatestButton();}).observe($("#chat"));
 $("#chat").addEventListener("scroll",()=>{chatFollowing=isChatNearBottom($("#chat"));updateLatestButton();},{passive:true});
 $("#chat").addEventListener("click",async e=>{
   const button=e.target.closest(".code-copy");if(!button)return;
@@ -883,7 +888,7 @@ function drawerSection(listEl,kind,items,emptyHint,describe,onSelect,onEdit){
   const q=drawerQuery.trim().toLowerCase(),pins=store.pins;
   let shown=0;
   for(const item of orderDrawerItems(items,{pins,sort:store.sort,activity:store.activity})){
-    const nameHit=!q||String(item.name).toLowerCase().includes(q);
+    const nameHit=!q||[item.name,item.shortName,item.fullName].some(n=>String(n||"").toLowerCase().includes(q));
     // Cheap raw-text check first so big chats are only parsed when they might match.
     const raw=q&&!nameHit?store.raw("ds_conv_"+item.id):null;
     const hit=raw&&(/["\\]/.test(q)||raw.toLowerCase().includes(q))?searchConversation(store.conv(item.id),q):null;
@@ -894,7 +899,7 @@ function drawerSection(listEl,kind,items,emptyHint,describe,onSelect,onEdit){
     const snippet=hit?'<span class="snippet">'+esc(hit.before)+'<mark>'+esc(hit.match)+'</mark>'+esc(hit.after)+'</span>':"";
     const preview=chatPreview(item.id),when=preview?shortWhen(preview.at,Date.now()):"";
     const sub=preview?(preview.who?'<span class="who-prefix">'+esc(preview.who)+':</span> ':"")+esc(preview.text):describe(item);
-    row.innerHTML='<div class="av">'+avatarInner(item)+'</div><div class="meta"><span class="row-top"><b>'+esc(item.name)+'</b>'+(when?'<span class="when">'+esc(when)+'</span>':"")+'</span><small>'+sub+'</small>'+snippet+'</div>'+
+    row.innerHTML='<div class="av">'+avatarInner(item)+'</div><div class="meta"><span class="row-top"><b>'+esc(shownName(item))+'</b>'+(when?'<span class="when">'+esc(when)+'</span>':"")+'</span><small>'+sub+'</small>'+snippet+'</div>'+
       '<button class="pin'+(pinned?" on":"")+'" type="button" aria-label="'+(pinned?"Unpin":"Pin to top")+'" aria-pressed="'+pinned+'" title="'+(pinned?"Unpin":"Pin to top")+'">'+icon("pin")+'</button>'+
       '<button class="edit" type="button" aria-label="Edit '+esc(item.name)+'" title="Edit">'+icon("pencil")+'</button>';
     row.querySelector(".meta").onclick=row.querySelector(".av").onclick=()=>{onSelect(item.id);if(hit)focusMessage(hit.index);};
@@ -957,7 +962,7 @@ function openEditor(id){
   editingId=id;
   const a=id?agents.find(x=>x.id===id):{emoji:"🤖",name:"",prompt:"",model:"",temp:1.0,think:NEW_AGENT_MIN_THINK,matureMoods:matureDefault(),opener:"ai"};
   $("#edTitle").textContent=id?"Edit agent":"New agent";$("#edExportCard").hidden=!id;
-  $("#edEmoji").value=a.emoji;$("#edName").value=a.name;$("#edPrompt").value=a.prompt;
+  $("#edEmoji").value=a.emoji;$("#edName").value=a.name;$("#edShortName").value=a.shortName||"";$("#edFullName").value=a.fullName||"";$("#edPrompt").value=a.prompt;
   $("#edModel").value=a.model;$("#edThink").value=a.think||"off";$("#edHistory").value=a.historyLimit??"";editingAvatar=a.avatar||null;renderEditorAvatar();$("#edMoods").checked=!!a.moods;$("#edWebSearch").checked=!!a.webSearch;editingColor=a.color||"";renderColorRow();$("#edThoughts").checked=!!a.thoughts;$("#edOpener").value=openerMode(a);$("#edGreeting").value=a.greeting||"";$("#edGreetingRow").hidden=openerMode(a)!=="text";$("#edInitiative").value=a.initiative||"off";$("#edBond").checked=!!a.bond;fillProviderSelect(a.provider||"");$("#edMemory").value=(a.memory||[]).join("\n");fillVoiceSelect(a.voice||"");$("#edMatureMoods").checked=!!a.matureMoods;$("#edMaxTokens").value=a.maxTokens??"";
   const offOption=$("#edThink").querySelector('option[value="off"]');offOption.disabled=offOption.hidden=!id;
   $("#edTemp").value=a.temp;$("#tempVal").textContent=Number(a.temp).toFixed(1);syncTempState();
@@ -995,7 +1000,7 @@ $("#edTemp").oninput=e=>$("#tempVal").textContent=Number(e.target.value).toFixed
 $("#addAgent").onclick=()=>openEditor(null);
 $("#saveAgent").onclick=()=>{
   const name=$("#edName").value.trim()||"Agent";
-  const data={emoji:$("#edEmoji").value.trim(),name,prompt:$("#edPrompt").value.trim(),
+  const data={emoji:$("#edEmoji").value.trim(),name,shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,prompt:$("#edPrompt").value.trim(),
     model:$("#edModel").value.trim(),temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
   if(editingId){Object.assign(agents.find(a=>a.id===editingId),data);}
   else{const a={id:uid(),...data,think:newAgentThink(data.think)};agents.push(a);currentKind="agent";currentId=a.id;store.kind="agent";store.cur=a.id;}
@@ -1003,7 +1008,7 @@ $("#saveAgent").onclick=()=>{
 };
 $("#dupAgent").onclick=()=>{
   // duplicate using the current form values, so any edits carry into the copy
-  const data={emoji:$("#edEmoji").value.trim(),name:($("#edName").value.trim()||"Agent")+" copy",
+  const data={emoji:$("#edEmoji").value.trim(),name:($("#edName").value.trim()||"Agent")+" copy",shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,
     prompt:$("#edPrompt").value.trim(),model:$("#edModel").value.trim(),
     temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
   const a={id:uid(),...data,think:newAgentThink(data.think)};agents.push(a);store.agents=agents;
