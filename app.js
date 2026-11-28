@@ -972,6 +972,7 @@ $("#drawerSearch").addEventListener("input",e=>{clearTimeout(e.target._t);e.targ
 $("#drawerSort").onchange=e=>{try{store.sort=e.target.value;}catch(err){}renderAgents();};
 
 /* ---------- Agent editor ---------- */
+function wordCount(value){const n=Math.round(Number(value));return Number.isFinite(n)&&n>0?Math.min(n,5000):undefined;}
 // New agents always reason at least a little; existing agents may still be set to Off.
 const NEW_AGENT_MIN_THINK="low";
 function newAgentThink(value){return !value||value==="off"?NEW_AGENT_MIN_THINK:value;}
@@ -980,7 +981,7 @@ function openEditor(id){
   const a=id?agents.find(x=>x.id===id):{emoji:"🤖",name:"",prompt:"",model:"",temp:1.0,think:NEW_AGENT_MIN_THINK,matureMoods:matureDefault(),opener:"ai"};
   $("#edTitle").textContent=id?"Edit agent":"New agent";$("#edExportCard").hidden=!id;
   $("#edEmoji").value=a.emoji;$("#edName").value=a.name;$("#edShortName").value=a.shortName||"";$("#edFullName").value=a.fullName||"";$("#edPrompt").value=a.prompt;
-  $("#edModel").value=a.model;$("#edThink").value=a.think||"off";$("#edHistory").value=a.historyLimit??"";editingAvatar=a.avatar||null;renderEditorAvatar();$("#edMoods").checked=!!a.moods;$("#edWebSearch").checked=!!a.webSearch;editingColor=a.color||"";renderColorRow();$("#edThoughts").checked=!!a.thoughts;$("#edOpener").value=openerMode(a);$("#edGreeting").value=a.greeting||"";$("#edGreetingRow").hidden=openerMode(a)!=="text";$("#edInitiative").value=a.initiative||"off";$("#edBond").checked=!!a.bond;fillProviderSelect(a.provider||"");$("#edMemory").value=(a.memory||[]).join("\n");fillVoiceSelect(a.voice||"");$("#edMatureMoods").checked=!!a.matureMoods;$("#edMaxTokens").value=a.maxTokens??"";
+  $("#edModel").value=a.model;$("#edThink").value=a.think||"off";$("#edHistory").value=a.historyLimit??"";editingAvatar=a.avatar||null;renderEditorAvatar();$("#edMoods").checked=!!a.moods;$("#edWebSearch").checked=!!a.webSearch;editingColor=a.color||"";renderColorRow();$("#edThoughts").checked=!!a.thoughts;$("#edOpener").value=openerMode(a);$("#edGreeting").value=a.greeting||"";$("#edGreetingRow").hidden=openerMode(a)!=="text";$("#edInitiative").value=a.initiative||"off";$("#edBond").checked=!!a.bond;fillProviderSelect(a.provider||"");$("#edMemory").value=(a.memory||[]).join("\n");fillVoiceSelect(a.voice||"");$("#edMatureMoods").checked=!!a.matureMoods;$("#edMaxTokens").value=a.maxTokens??"";$("#edLenMin").value=a.lenMin??"";$("#edLenMax").value=a.lenMax??"";
   const offOption=$("#edThink").querySelector('option[value="off"]');offOption.disabled=offOption.hidden=!id;
   $("#edTemp").value=a.temp;$("#tempVal").textContent=Number(a.temp).toFixed(1);syncTempState();
   $("#delAgent").hidden=!(id&&agents.length>1);
@@ -1018,7 +1019,7 @@ $("#addAgent").onclick=()=>openEditor(null);
 $("#saveAgent").onclick=()=>{
   const name=$("#edName").value.trim()||"Agent";
   const data={emoji:$("#edEmoji").value.trim(),name,shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,prompt:$("#edPrompt").value.trim(),
-    model:$("#edModel").value.trim(),temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
+    model:$("#edModel").value.trim(),temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
   if(editingId){Object.assign(agents.find(a=>a.id===editingId),data);}
   else{const a={id:uid(),...data,think:newAgentThink(data.think)};agents.push(a);currentKind="agent";currentId=a.id;store.kind="agent";store.cur=a.id;}
   store.agents=agents;renderAgents();loadConv();closeAll();toast("Agent saved");
@@ -1027,7 +1028,7 @@ $("#dupAgent").onclick=()=>{
   // duplicate using the current form values, so any edits carry into the copy
   const data={emoji:$("#edEmoji").value.trim(),name:($("#edName").value.trim()||"Agent")+" copy",shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,
     prompt:$("#edPrompt").value.trim(),model:$("#edModel").value.trim(),
-    temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
+    temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
   const a={id:uid(),...data,think:newAgentThink(data.think)};agents.push(a);store.agents=agents;
   currentKind="agent";currentId=a.id;store.kind="agent";store.cur=a.id;
   renderAgents();loadConv();openEditor(a.id);toast("Agent duplicated");
@@ -2154,6 +2155,48 @@ $("#dirTwist").onclick=async()=>{
 };
 $("#dirMenu").onclick=openDirector;
 
+/* ---------- Continuity check: one request compares the recent story with memory, world info and the cast ---------- */
+let continuityRunning=false;
+function continuityInput(){
+  const owner=memoryOwner(),group=isGroup()?curGroup():null,rp=group&&isRoleplayGroup(group)?group.roleplay:null;
+  const cast=group?groupMembers(group).map(a=>{const c=rp?roleplayCharacter(group,a):null;return (c?.name||a.name)+": "+String(c?.description||a.prompt||"").slice(0,1500);}).join("\n\n")
+    :curAgent().name+": "+String(curAgent().prompt||"").slice(0,3000);
+  const facts=[...new Set([...(owner?.memory||[]),...learnedMemoryEntries(messages,null).map(e=>e.fact)])];
+  const books=[owner?.lorebook,...(group?groupMembers(group).map(a=>a.lorebook):[])].filter(Boolean);
+  const lore=books.flatMap(b=>b.entries||[]).map(e=>(e.name?e.name+": ":"")+e.content);
+  const turns=messages.filter(isContextMessage).slice(-30).map(m=>(m.role==="user"?(rp?.user?.name||"User"):(m.characterName||m.agentName||curAgent()?.name||"Character"))+": "+messageText(m.content).slice(0,900)).join("\n\n");
+  return {characters:cast,user:rp?rp.user.name+" — "+(rp.user.description||""):"",facts,lore,turns};
+}
+function addFactToMemory(fact){
+  const owner=memoryOwner();if(!owner||!fact)return false;
+  owner.memory=[...(owner.memory||[]).filter(f=>f!==fact),fact];
+  try{if(isGroup())store.groups=groups;else store.agents=agents;return true;}catch(e){toast("Could not save to memory.");return false;}
+}
+async function runContinuityCheck(){
+  if(continuityRunning)return;
+  const list=$("#continuityList");
+  if(!messages.some(isContextMessage)){list.innerHTML='<div class="hint" style="margin:0">Nothing to check yet. Write a few messages first.</div>';return;}
+  if(!anyProviderReady()){toast("Add your API key in Settings");return;}
+  continuityRunning=true;$("#continuityRun").disabled=true;
+  list.innerHTML='<span class="typing-dots"><i></i><i></i><i></i><span>Reading the story…</span></span>';
+  try{
+    const text=await quickCompletion(continuityMessages(continuityInput()),undefined,900);
+    const issues=parseContinuity(text);
+    if(!issues.length){list.innerHTML=/^\s*NONE\b/i.test(text)||!text.trim()?'<div class="continuity-ok">'+icon("check")+'No contradictions found.</div>':'<div class="hint" style="margin:0">The check did not return a clear answer. Try again.</div>';return;}
+    list.innerHTML="";
+    for(const item of issues){
+      const card=document.createElement("div");card.className="continuity-item";
+      card.innerHTML='<p>'+esc(item.issue)+'</p><p class="fix"><b>Fix:</b> '+esc(item.fix)+'</p><button type="button" class="btn">'+icon("plus")+'Add fix to story memory</button>';
+      const button=card.querySelector("button");
+      button.onclick=()=>{if(addFactToMemory(item.fix)){button.disabled=true;button.innerHTML=icon("check")+"Added to story memory";}};
+      list.appendChild(card);
+    }
+  }catch(e){list.innerHTML='<div class="hint" style="margin:0">Could not run the check: '+esc(e.message)+'</div>';}
+  finally{continuityRunning=false;$("#continuityRun").disabled=false;}
+}
+$("#continuityMenu").onclick=()=>{if(isWorkflow()){toast("The continuity check works in agent and group chats.");return;}closeAll();openSheet("#continuitySheet");runContinuityCheck();};
+$("#continuityRun").onclick=runContinuityCheck;
+
 /* ---------- Chat options menu: download as text / Markdown, share, duplicate, clear ---------- */
 function chatOwner(){return isWorkflow()?curWorkflow():isGroup()?curGroup():curAgent();}
 function saveChatOption(patch){
@@ -2255,6 +2298,9 @@ $("#showSpeak").onchange=e=>{try{store.showSpeak=e.target.checked;}catch(err){}a
 $("#showPin").onchange=e=>{try{store.showPin=e.target.checked;}catch(err){}applyMessageButtons();};
 applyMessageButtons();
 $("#themeSelect").onchange=e=>{applyTheme(e.target.value);try{localStorage.setItem("ds_theme",e.target.value);}catch(err){}applyAppearance();renderAppearanceControls();};
+// These two save as soon as they change, like the switches around them.
+$("#ctxLimit").addEventListener("change",()=>{store.ctxLimit=Number($("#ctxLimit").value)||0;toast("Saved");});
+$("#ctxSummary").addEventListener("change",()=>{store.ctxSummary=$("#ctxSummary").checked;toast("Saved");});
 $("#setBtn").onclick=()=>{renderProviderList();$("#syncSummary").textContent=syncPrefs.ready?"Set up · tap to upload or get chats":"Not set up";renderAppearanceControls();try{$("#themeSelect").value=localStorage.getItem("ds_theme")||"";}catch(e){}refreshStorageInfo();$("#keyStatus").textContent="";$("#ctxLimit").value=String(store.ctxLimit);$("#ctxSummary").checked=store.ctxSummary;$("#apiKey").value=store.k;$("#exaKey").value=store.exaKey;$("#baseUrl").value=store.base;$("#defModel").value=store.model;refreshConnPill();closeAll();openSheet("#settings");};
 $("#saveSettings").onclick=()=>{
   store.k=$("#apiKey").value.trim();
@@ -2616,7 +2662,7 @@ async function streamCompletion(agent,apiMessages,meta={}){
       auditPlan=memoryAuditPlan(conversationMessages,group?agent.id:undefined,bot.memoryForAgent,memory.memory||[]);
     }
   }
-  delete bot.noSearch;delete bot.forceSearch;delete bot.opener;delete bot.continueTurn;delete bot.redirect;if(search)bot.searching=true;if(meta.proactive)bot.proactive=true;
+  delete bot.noSearch;delete bot.forceSearch;delete bot.opener;delete bot.continueTurn;delete bot.redirect;delete bot.autoRetry;if(search)bot.searching=true;if(meta.proactive)bot.proactive=true;
   if(typeof thoughtsWanted==="function"&&thoughtsWanted(agent,meta))bot.thoughtsTracked=true;
   let bondBefore;
   if(typeof clockWanted==="function"&&clockWanted(meta))bot.sceneTracked=true;
@@ -2659,6 +2705,8 @@ async function streamCompletion(agent,apiMessages,meta={}){
       if(context)payload.messages=[...payload.messages,{role:"system",content:context}];
     }
     // Apply the scene direction last, with the author and replying character explicitly identified.
+    const lengthLine=meta.workflowRoleId||typeof replyLengthLine!=="function"?"":replyLengthLine(agent);
+    if(lengthLine)payload.messages=[...payload.messages,{role:"system",content:lengthLine}];
     // A regenerated reply keeps the instruction it was first written with; a newer one stays waiting for the next reply.
     const savedDirection=meta.workflowRoleId?null:directionFor(convId);
     const direction=savedDirection&&meta.redirect?{...savedDirection,next:meta.redirect}:savedDirection;
@@ -2756,6 +2804,15 @@ async function streamCompletion(agent,apiMessages,meta={}){
     cancelStreamPaint();releaseWakeLock();
     controller=null;setSending(false);
     renderChat();try{store.saveConv(convId,conversationMessages);}catch(error){toast("Response received, but browser storage is full. This reply is not saved.");}renderResponders();
+  }
+  // A blank reply, or one where the character slipped into assistant talk, is written again once by itself.
+  const retryReason=!aborted&&!bot.error&&!bot.interrupted&&!meta.autoRetry&&!meta.workflowRoleId&&!meta.noSearch&&typeof badReplyReason==="function"?badReplyReason(bot.content):"";
+  if(retryReason&&convId===currentId&&messages===conversationMessages&&messages.at(-1)===bot){
+    messages.pop();
+    try{store.saveConv(convId,messages);}catch(e){}
+    renderChat();
+    toast(retryReason==="blank"?"The reply came back empty. Writing it again…":"The character stepped out of the story. Writing it again…");
+    return streamCompletion(agent,apiMessages,{...meta,autoRetry:true});
   }
   // Auto-read: new replies in the open chat are read aloud with the character's voice.
   if(store.autoSpeak&&!aborted&&!bot.error&&bot.content&&!REPLY_PLACEHOLDERS.has(bot.content)&&convId===currentId&&!meta.workflowRoleId&&!meta.noSearch&&globalThis.document?.visibilityState!=="hidden")

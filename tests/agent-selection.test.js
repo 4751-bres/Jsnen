@@ -12,7 +12,7 @@ test('creating a personal agent persists both its id and chat kind',()=>{
       if(!fields.has(selector))fields.set(selector,{value:selector==='#edName'?'Sera':'',checked:false});
       return fields.get(selector);
     };
-    const ctx=vm.createContext({$,editingId:null,editingAvatar:null,editingColor:null,agents:[],currentKind:kind,currentId:'old',store:{kind,cur:'old'},uid:()=> 'sera',newAgentThink:()=> 'low',memoryLines:()=>[],renderAgents(){},loadConv(){},closeAll(){},toast(){}});
+    const ctx=vm.createContext({$,editingId:null,editingAvatar:null,editingColor:null,agents:[],currentKind:kind,currentId:'old',store:{kind,cur:'old'},uid:()=> 'sera',newAgentThink:()=> 'low',wordCount:()=>undefined,memoryLines:()=>[],renderAgents(){},loadConv(){},closeAll(){},toast(){}});
     vm.runInContext(handler,ctx);
     $('#saveAgent').onclick();
     assert.equal(ctx.currentKind,'agent');

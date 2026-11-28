@@ -841,3 +841,15 @@ input[type=range]{accent-color:var(--accent-fill)}
 .directed-panel p{margin:2px 0}
 .directed-panel b{color:var(--text)}
 .directed-panel[hidden]{display:none}
+/* Words per reply: two small boxes side by side */
+.len-range{display:flex;align-items:center;gap:8px}
+.len-range .field{flex:1;min-width:0}
+.len-range span{color:var(--text-3);font-size:14px}
+/* Continuity check results */
+.continuity-list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.continuity-item{padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-2)}
+.continuity-item p{margin:0 0 6px;font-size:14.5px;line-height:1.45;color:var(--text)}
+.continuity-item .fix{color:var(--text-2);font-size:13.5px}
+.continuity-item .btn{width:100%;margin-top:4px}
+.continuity-ok{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:14.5px}
+.continuity-ok svg{color:var(--ok,#4ade80)}

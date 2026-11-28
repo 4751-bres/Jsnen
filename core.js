@@ -1886,3 +1886,48 @@ function replyModeOf(group,memberIds){
   return {kind:mode};
 }
 /* reply-mode-core:end */
+/* reply-check-core:start */
+// A reply that came back blank, or where the character slipped into assistant talk, is written again once by itself.
+function badReplyReason(text){
+  const raw=String(text||"").trim();
+  const visible=raw.replace(/\[[^\]]*\]/g," ").replace(/[*_~`>#]+/g," ").replace(/\s+/g," ").trim();
+  if(!visible||REPLY_PLACEHOLDERS.has(raw)||visible.replace(/[^\p{L}\p{N}]/gu,"").length<2)return "blank";
+  const head=visible.slice(0,260).toLowerCase().replace(/[’`]/g,"'");
+  if(/\bas an ai\b|\bas a language model\b|\bi'?m (?:just )?an ai\b|\bi am (?:just )?an ai\b|\bai (?:language )?model\b|\b(?:content|usage) polic|\bagainst my (?:guidelines|programming)\b/.test(head))return "break";
+  if(/\bi (?:can'?t|cannot|won'?t|am unable to|'m unable to|'m not able to|am not able to) (?:continue|help with|assist with|engage (?:in|with)|write|create|generate|produce|fulfill)(?: with)? (?:this|that|your) (?:request|roleplay|role-play|story|scenario|conversation|content|scene)\b/.test(head))return "break";
+  return "";
+}
+/* reply-check-core:end */
+/* reply-length-core:start */
+// A character's own reply length: a word range set in its editor, which replaces the usual word target.
+function wordRange(agent){
+  const a=Math.round(Number(agent?.lenMin)),b=Math.round(Number(agent?.lenMax));
+  let min=Number.isFinite(a)&&a>0?a:0,max=Number.isFinite(b)&&b>0?b:0;
+  if(!min&&!max)return null;
+  if(min&&max&&min>max)[min,max]=[max,min];
+  return {min,max};
+}
+function replyLengthLine(agent){
+  const r=wordRange(agent);if(!r)return "";
+  const span=r.min&&r.max?(r.min===r.max?"about "+r.min+" words":r.min+"–"+r.max+" words"):r.min?"at least "+r.min+" words":"at most "+r.max+" words";
+  return "REPLY LENGTH (set by the user for this character; it replaces any other word target): write "+span+" in each visible reply, not counting hidden [tag] lines. Stay inside this range unless the user explicitly asks for something else.";
+}
+/* reply-length-core:end */
+/* continuity-core:start */
+// Continuity check: one request compares the recent story with the facts, the cast and the world info.
+function continuityMessages(input){
+  const {characters="",user="",facts=[],lore=[],turns=""}=input||{};
+  return [{role:"system",content:"You are a continuity editor for an ongoing interactive story. Compare the RECENT STORY with the established facts, the character descriptions and the world info. Report only real contradictions: wrong names, ages, relationships, places, times or objects, events that conflict with what already happened, or a character knowing something they could not know. Ignore writing style, small wording differences and things that are simply new. Answer with at most 6 lines, each in exactly this form:\nISSUE: <what is inconsistent, in one sentence> || FIX: <one short fact to remember that settles it>\nIf there is no contradiction, answer exactly: NONE"},
+    {role:"user",content:[characters&&"CHARACTERS:\n"+characters,user&&"THE USER'S CHARACTER:\n"+user,
+      facts.length&&"ESTABLISHED FACTS:\n"+facts.map(f=>"- "+f).join("\n"),lore.length&&"WORLD INFO:\n"+lore.map(l=>"- "+l).join("\n"),
+      "RECENT STORY:\n"+(turns||"(nothing yet)")].filter(Boolean).join("\n\n")}];
+}
+function parseContinuity(text){
+  const out=[];
+  for(const line of String(text||"").split("\n")){
+    const m=line.match(/ISSUE:\s*(.+?)\s*\|\|\s*FIX:\s*(.+?)\s*$/i);
+    if(m)out.push({issue:m[1].replace(/^[-*•\d.\s]+/,"").trim().slice(0,400),fix:m[2].replace(/^["“]|["”]$/g,"").trim().slice(0,300)});
+  }
+  return out.slice(0,6);
+}
+/* continuity-core:end */
