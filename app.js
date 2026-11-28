@@ -2664,12 +2664,12 @@ async function streamCompletion(agent,apiMessages,meta={}){
     const direction=savedDirection&&meta.redirect?{...savedDirection,next:meta.redirect}:savedDirection;
     if(direction&&(direction.note||direction.next)){
       const userName=typeof isGroup==="function"&&isGroup()?curGroup()?.roleplay?.user?.name:undefined;
-      // The report request goes first so the direction itself stays last, where the model weighs it most.
+      payload.messages=withDirection(payload.messages,direction,{includeNext:!meta.noSearch,actorName:meta.characterName||agent.name,userName});
       if(!meta.noSearch&&direction.next){
         bot.directed=direction.next;bot.directedTracked=true;
-        payload.messages=[...payload.messages,{role:"system",content:DIRECTED_INSTRUCTION}];
+        const last=payload.messages.at(-1);
+        payload.messages=[...payload.messages.slice(0,-1),{...last,content:last.content+"\n\n"+DIRECTED_INSTRUCTION}];
       }
-      payload.messages=withDirection(payload.messages,direction,{includeNext:!meta.noSearch,actorName:meta.characterName||agent.name,userName});
       usedNext=!meta.redirect&&!meta.noSearch&&!!direction.next;
       sentDirectionNext=usedNext?direction.next:"";
     }

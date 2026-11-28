@@ -104,8 +104,7 @@ test('a regenerated directed reply is sent its original direction, and a newer o
   const h=harness({next:'New idea',note:'Slow burn.'},'ok [directed: she kept the ring]');
   await h.ctx.streamCompletion({name:'Elise',temp:1,think:'off'},[{role:'user',content:'Hi'}],{redirect:'She admits she kept the ring.'});
   const sent=h.bodies[0].messages;
-  assert.match(sent.at(-1).content,/She admits she kept the ring\./);assert.doesNotMatch(sent.at(-1).content,/New idea/);
-  assert.match(sent.at(-2).content,/DIRECTOR CHECK/);
+  assert.match(sent.at(-1).content,/She admits she kept the ring\.[\s\S]*DIRECTOR CHECK[\s\S]*still required/);assert.doesNotMatch(sent.at(-1).content,/New idea/);
   assert.equal(h.saved.get('chat').next,'New idea');
   const bot=h.ctx.messages.at(-1);
   assert.equal(bot.directed,'She admits she kept the ring.');assert.equal(bot.directedHow,'she kept the ring');assert.equal(bot.content,'ok');
