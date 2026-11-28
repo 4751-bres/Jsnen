@@ -832,3 +832,12 @@ input[type=range]{accent-color:var(--accent-fill)}
 }
 .setup-list{margin:4px 0 10px;padding-left:20px;font-size:14px;line-height:1.5;color:var(--text)}
 .setup-list:empty{display:none}
+/* 🎬 a reply written under a one-time director instruction */
+.directed-tag{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 9px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface-2);color:var(--text-2);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.directed-tag svg{width:14px;height:14px;color:var(--accent)}
+.directed-tag i{font-style:normal;color:var(--ok,#4ade80);font-weight:700}
+.directed-tag[aria-expanded="true"]{border-color:var(--accent)}
+.directed-panel{margin:6px 0 2px;padding:8px 10px;border-left:2px solid var(--accent);border-radius:0 var(--radius-sm,8px) var(--radius-sm,8px) 0;background:var(--surface-2);font-size:13px;line-height:1.45;color:var(--text-2)}
+.directed-panel p{margin:2px 0}
+.directed-panel b{color:var(--text)}
+.directed-panel[hidden]{display:none}

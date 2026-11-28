@@ -37,6 +37,7 @@ function harness(dir,content){
     store:{k:'test',base:'https://api.deepseek.com',model:'deepseek-flash',saveConv(){}},
     currentId:'chat',messages:[],controller:null,
     renderChat(){},scheduleStreamPaint(){},cancelStreamPaint(){},renderResponders(){},setSending(){},toast(){},$:()=>({click(){}}),renderDirectorBar(){},REPLY_PLACEHOLDERS:vm.runInContext('REPLY_PLACEHOLDERS',core),
+    DIRECTED_INSTRUCTION:vm.runInContext('DIRECTED_INSTRUCTION',core),applyDirectedTag:core.applyDirectedTag,
     webSearchWanted:()=>false,directionFor:id=>saved.get(id),saveDirection:(id,d)=>saved.set(id,d),withDirection:core.withDirection,
     modelSeesImages:()=>true,replyTokenLimit:core.replyTokenLimit,friendlyApiError:core.friendlyApiError,isRetryableStatus:core.isRetryableStatus,
     buildChatRequest:core.buildChatRequest,isLocalBase:core.isLocalBase,
@@ -97,4 +98,16 @@ test('a completed background reply consumes only the direction it was sent',()=>
   assert.equal(direction.next,'A newer direction');
   direction={next:'Thunder',note:''};ctx.adoptJob(job,true);
   assert.equal(direction.next,'Thunder');
+});
+
+test('a regenerated directed reply is sent its original direction, and a newer one stays waiting',async()=>{
+  const h=harness({next:'New idea',note:'Slow burn.'},'ok [directed: she kept the ring]');
+  await h.ctx.streamCompletion({name:'Elise',temp:1,think:'off'},[{role:'user',content:'Hi'}],{redirect:'She admits she kept the ring.'});
+  const sent=h.bodies[0].messages;
+  assert.match(sent.at(-1).content,/She admits she kept the ring\./);assert.doesNotMatch(sent.at(-1).content,/New idea/);
+  assert.match(sent.at(-2).content,/DIRECTOR CHECK/);
+  assert.equal(h.saved.get('chat').next,'New idea');
+  const bot=h.ctx.messages.at(-1);
+  assert.equal(bot.directed,'She admits she kept the ring.');assert.equal(bot.directedHow,'she kept the ring');assert.equal(bot.content,'ok');
+  assert.equal(bot.redirect,undefined);
 });

@@ -372,7 +372,7 @@ function editedMessage(message,text){
   if(!text.trim()&&!message.images?.length)throw new Error("A message needs text or an image.");
   return {...message,content:text,reasoning:"",thoughts:undefined,error:false,edited:true,usage:null,stopped:false,truncated:false,interrupted:null,finish:null,learnedMemory:undefined,pinnedMemory:undefined,memoryForAgent:undefined,memoryReviewed:undefined,memoryAuditReviewed:undefined,memoryUpdates:undefined};
 }
-function variantText(message){return {content:message.content||"",reasoning:message.reasoning||"",thoughts:message.thoughts,error:!!message.error,edited:!!message.edited,usage:message.usage||null,stopped:!!message.stopped,truncated:!!message.truncated,interrupted:message.interrupted||null,finish:message.finish||null,learnedMemory:message.learnedMemory,pinnedMemory:message.pinnedMemory,memoryForAgent:message.memoryForAgent,memoryReviewed:message.memoryReviewed,memoryAuditReviewed:message.memoryAuditReviewed,memoryUpdates:message.memoryUpdates,seenBy:message.seenBy};}
+function variantText(message){return {content:message.content||"",reasoning:message.reasoning||"",thoughts:message.thoughts,error:!!message.error,edited:!!message.edited,usage:message.usage||null,stopped:!!message.stopped,truncated:!!message.truncated,interrupted:message.interrupted||null,finish:message.finish||null,learnedMemory:message.learnedMemory,pinnedMemory:message.pinnedMemory,memoryForAgent:message.memoryForAgent,memoryReviewed:message.memoryReviewed,memoryAuditReviewed:message.memoryAuditReviewed,memoryUpdates:message.memoryUpdates,seenBy:message.seenBy,directed:message.directed,directedHow:message.directedHow};}
 function captureMessageVersions(list,index){
   const message=list[index];
   if(!message)throw new Error("Message not found.");
@@ -450,6 +450,7 @@ async function regenerateMessage(message){
   const meta={versions:branch.versions,versionIndex:branch.versionIndex};
   for(const key of ["agentId","agentName","agentEmoji","characterName","whisperTo"])if(message[key])meta[key]=message[key];
   if(message.sources)meta.forceSearch=true; // a reply that used the web keeps using it when regenerated
+  if(message.directed)meta.redirect=message.directed; // and a directed reply keeps its direction
   messages=branch.prefix;
   const mood=moodOptions(agent);Object.assign(meta,moodMeta(mood));
   try{
@@ -554,6 +555,7 @@ function updateChatRow(m,d){
     if(m.memoryAuditTracked&&m.streaming)live=stripMemoryAudit(live);
     if(m.bondTracked&&m.streaming)live=stripBondWhileStreaming(live);
     if(m.sceneTracked&&m.streaming)live=stripSceneWhileStreaming(live);
+    if(m.directedTracked&&m.streaming)live=stripDirectedWhileStreaming(live);
     if(m.thoughtsTracked&&!m.moodTracked&&m.streaming)live=stripPartialMoodTag(live);
     const shown=m.role==="assistant"?cleanCharacterReply(m.moodTracked&&m.streaming?stripPartialMoodTag(live):live):m.content||"";
     const who=m.characterName||m.agentName||(!isGroup()&&!isWorkflow()?curAgent()?.name:"")||"";
@@ -593,7 +595,18 @@ function updateChatRow(m,d){
     if(d._moodKey!==key){d._mood.className="mood mood-"+m.mood.mood;d._mood.style.setProperty("--lvl",(m.mood.level*10)+"%");d._mood.innerHTML="<i></i>"+esc(moodLabel(m.mood));d._mood.setAttribute("aria-label","Mood: "+moodLabel(m.mood)+" of 10. Open moods");d._moodKey=key;}
     d._mood.hidden=false;
   }else d._mood.hidden=true;
-  d._metaRow.hidden=!meta&&!m.edited&&!m.mood;
+  const directed=m.directed&&!m.streaming&&m.role==="assistant"?m.directed:"";
+  if(d._directed){
+    const key=directed+"|"+(m.directedHow||"");
+    if(d._directedKey!==key){
+      d._directed.innerHTML=icon("clapper")+"<span>Directed</span>"+(m.directedHow?'<i aria-hidden="true">✓</i>':"");
+      d._directed.title=m.directedHow?"Directed: tap to see how it was carried out":"Directed: tap to see the instruction";
+      d._directedPanel.innerHTML='<p><b>You asked:</b> '+esc(directed)+'</p>'+(m.directedHow?'<p><b>How it was used:</b> '+esc(m.directedHow)+'</p>':'<p class="hint" style="margin:0">The character did not say how it used this instruction.</p>');
+      d._directedKey=key;
+    }
+    d._directed.hidden=!directed;if(!directed){d._directedPanel.hidden=true;d._directed.setAttribute("aria-expanded","false");}
+  }
+  d._metaRow.hidden=!meta&&!m.edited&&!m.mood&&!directed;
   d._copy.disabled=!m.content;d._copy.title=m.content?"Copy message":"No message text to copy";
   d._copy.setAttribute("aria-label",d._copy.title);
   for(const button of d.querySelectorAll("[data-chat-action]"))button.disabled=!!controller||!!m.streaming||button.dataset.limitDisabled==="true";
@@ -704,7 +717,11 @@ function createChatRow(m){
     d._metaRow=document.createElement("div");d._metaRow.className="msg-meta";
     if(m.edited){const label=document.createElement("span");label.className="edited-label";label.textContent="edited";d._metaRow.appendChild(label);}
     d._mood=document.createElement("button");d._mood.type="button";d._mood.hidden=true;d._mood.onclick=openMoodSheet;d._metaRow.appendChild(d._mood);
+    d._directed=document.createElement("button");d._directed.type="button";d._directed.className="directed-tag";d._directed.hidden=true;d._directed.setAttribute("aria-expanded","false");
+    d._directed.onclick=e=>{e.stopPropagation();const open=d._directedPanel.hidden;d._directedPanel.hidden=!open;d._directed.setAttribute("aria-expanded",String(open));};
+    d._metaRow.appendChild(d._directed);
     d._meta=document.createElement("span");d._meta.className="reply-meta";d._metaRow.appendChild(d._meta);d.appendChild(d._metaRow);
+    d._directedPanel=document.createElement("div");d._directedPanel.className="directed-panel";d._directedPanel.hidden=true;d.appendChild(d._directedPanel);
     const actions=document.createElement("div");actions.className="msg-actions";
     if(!isWorkflow()){
       if(m.versions?.length>1){
@@ -2599,7 +2616,7 @@ async function streamCompletion(agent,apiMessages,meta={}){
       auditPlan=memoryAuditPlan(conversationMessages,group?agent.id:undefined,bot.memoryForAgent,memory.memory||[]);
     }
   }
-  delete bot.noSearch;delete bot.forceSearch;delete bot.opener;delete bot.continueTurn;if(search)bot.searching=true;if(meta.proactive)bot.proactive=true;
+  delete bot.noSearch;delete bot.forceSearch;delete bot.opener;delete bot.continueTurn;delete bot.redirect;if(search)bot.searching=true;if(meta.proactive)bot.proactive=true;
   if(typeof thoughtsWanted==="function"&&thoughtsWanted(agent,meta))bot.thoughtsTracked=true;
   let bondBefore;
   if(typeof clockWanted==="function"&&clockWanted(meta))bot.sceneTracked=true;
@@ -2642,16 +2659,23 @@ async function streamCompletion(agent,apiMessages,meta={}){
       if(context)payload.messages=[...payload.messages,{role:"system",content:context}];
     }
     // Apply the scene direction last, with the author and replying character explicitly identified.
-    const direction=meta.workflowRoleId?null:directionFor(convId);
+    // A regenerated reply keeps the instruction it was first written with; a newer one stays waiting for the next reply.
+    const savedDirection=meta.workflowRoleId?null:directionFor(convId);
+    const direction=savedDirection&&meta.redirect?{...savedDirection,next:meta.redirect}:savedDirection;
     if(direction&&(direction.note||direction.next)){
       const userName=typeof isGroup==="function"&&isGroup()?curGroup()?.roleplay?.user?.name:undefined;
+      // The report request goes first so the direction itself stays last, where the model weighs it most.
+      if(!meta.noSearch&&direction.next){
+        bot.directed=direction.next;bot.directedTracked=true;
+        payload.messages=[...payload.messages,{role:"system",content:DIRECTED_INSTRUCTION}];
+      }
       payload.messages=withDirection(payload.messages,direction,{includeNext:!meta.noSearch,actorName:meta.characterName||agent.name,userName});
-      usedNext=!meta.noSearch&&!!direction.next;
+      usedNext=!meta.redirect&&!meta.noSearch&&!!direction.next;
       sentDirectionNext=usedNext?direction.next:"";
     }
     // Enough to rebuild this reply if it finishes after the page was closed (workflows simply resume instead).
     const jobMeta=meta.workflowRoleId?{workflow:true}:{convId,at:bot.at,fields:Object.fromEntries(
-      ["agentId","agentName","agentEmoji","characterName","moodTracked","moodMature","thoughtsTracked","bondTracked","sceneTracked","memoryTracked","memoryAuditTracked","memoryForAgent","whisperTo","seenBy","sources","searchQuery"].filter(k=>bot[k]!==undefined).map(k=>[k,bot[k]]))};
+      ["agentId","agentName","agentEmoji","characterName","moodTracked","moodMature","thoughtsTracked","bondTracked","sceneTracked","memoryTracked","memoryAuditTracked","memoryForAgent","whisperTo","seenBy","sources","searchQuery","directed","directedTracked"].filter(k=>bot[k]!==undefined).map(k=>[k,bot[k]]))};
     if(auditPlan)jobMeta.memoryAuditPlan=auditPlan;
     if(usedNext)jobMeta.directorNext=sentDirectionNext;
     if(!meta.workflowRoleId&&store.notifyReplies&&globalThis.Notification?.permission==="granted")jobMeta.notify=(bot.characterName||bot.agentName||agent.name||"Your agent")+" replied";
@@ -2722,6 +2746,7 @@ async function streamCompletion(agent,apiMessages,meta={}){
     if(bot.memoryAuditTracked)bot.content=stripMemoryAudit(bot.content);
     if(bot.memoryTracked)applyLearnedMemory(bot,!aborted&&!bot.error&&!bot.interrupted&&!bot.truncated&&!bot.finish,conversationMessages,memory?.memory);
     if(bot.thoughtsTracked&&!bot.error)applyThoughtsTag(bot);
+    if(bot.directedTracked&&!bot.error)applyDirectedTag(bot);
     if(bot.thoughtsTracked&&!bot.moodTracked)bot.content=stripPartialMoodTag(bot.content);
     if(bot.bondTracked&&!bot.error)applyBondTag(bot,bondBefore);
     if(bot.sceneTracked&&!bot.error)applySceneTag(bot);
@@ -3690,6 +3715,7 @@ function adoptJob(job,interrupted){
     applyLearnedMemory(bot,owner?.autoMemory!==false&&autoMemoryDue(list)&&!bot.interrupted&&!bot.truncated&&!r.error&&!r.finish,list,owner?.memory);
   }
   if(bot.thoughtsTracked)applyThoughtsTag(bot);
+  if(bot.directedTracked)applyDirectedTag(bot);
   if(bot.thoughtsTracked&&!bot.moodTracked)bot.content=stripPartialMoodTag(bot.content);
   if(bot.bondTracked)applyBondTag(bot,lastBond(list,bot.agentId));
   if(bot.sceneTracked)applySceneTag(bot);

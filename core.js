@@ -1419,6 +1419,22 @@ function twistMessages(list,userName,chapter,assistantName){
   return [{role:"system",content:"You are the director of an ongoing interactive story. Suggest ONE surprising but believable development for the next reply, as a single short instruction (under 30 words) such as \"A stranger knocks at the door, soaked from the storm.\" Fit the tone and characters"+(state?", and use where the characters stand emotionally: a twist that tests, deepens or shakes those feelings works best":"")+". Do not decide the user's actions. Reply with the instruction only."},
     {role:"user",content:(chapter?"Current chapter: "+chapter+"\n\n":"")+(state?"Where the characters stand now:\n"+state+"\n\n":"")+(turns?"Recent story:\n\n"+turns:"(The story has not started yet.)")}];
 }
+// A reply written under a "Next reply only" direction says, in a hidden line, how it carried the direction out.
+const DIRECTED_INSTRUCTION="DIRECTOR CHECK: After the reply (and before any [mood] line), add one line in exactly this form: [directed: …] saying in under 15 words how this reply carried out the director's instruction for this reply. The app reads and hides this line; never mention it in the story.";
+const DIRECTED_TAG=/\[\s*direct(?:ed|ion|or)\s*:\s*([^\]]*)\]/gi;
+// While streaming: hide finished tags and one still arriving at the end ("[dir", "[directed: She").
+function stripDirectedWhileStreaming(text){
+  return String(text||"").replace(DIRECTED_TAG,"").replace(/\s*\[\s*d(?:i(?:r(?:e(?:c(?:t(?:e(?:d)?|i(?:o(?:n)?)?|o(?:r)?)?)?)?)?)?)?\s*(?::[^\]]*)?$/i,"");
+}
+function applyDirectedTag(bot){
+  const source=String(bot.content||"");let how="";
+  let text=source.replace(/\n?[ \t]*\[\s*direct(?:ed|ion|or)\s*:\s*([^\]]*)\][ \t]*/gi,(all,inner)=>{how=String(inner).trim();return "";});
+  // A tag cut off at the very end (the reply ran out of length) is removed too.
+  text=text.replace(/\s*\[\s*direct(?:ed|ion|or)?\s*:[^\]]*$/i,"");
+  if(text!==source)bot.content=text.replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+  if(how)bot.directedHow=how.slice(0,300);
+  return bot;
+}
 function cleanTwist(text){
   const t=String(text||"").trim().split("\n").map(s=>s.trim()).find(Boolean)||"";
   return /^(["“'])[\s\S]*(["”'])$/.test(t)&&!/^["“'][^"“”']*["”'][^"“”']+/.test(t)?t.slice(1,-1).trim():t;
