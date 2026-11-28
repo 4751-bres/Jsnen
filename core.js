@@ -1422,7 +1422,8 @@ function twistMessages(list,userName,chapter,assistantName){
 // A reply written under a "Next reply only" direction says, in a hidden line, how it carried the direction out.
 // It rides in the same final block as the direction: on its own, a "never mention the instruction" direction made
 // the model drop every hidden line, so this also restates that the others are still required.
-const DIRECTED_INSTRUCTION="DIRECTOR CHECK: Carry out the director's instruction inside the story. Every hidden line you were asked for earlier is still required exactly as instructed (for example [thoughts: …] first and [mood: …] last, when requested). Also add one line in exactly this form: [directed: …], just before any [mood] line, saying in under 15 words how this reply carried out the director's instruction. The app reads and hides these lines; never mention them in the story.";
+// Asked for at the start of the reply: lines requested at the end were often left out by the model.
+const DIRECTED_INSTRUCTION="DIRECTOR CHECK: Carry out the director's instruction inside the story. Every hidden line you were asked for earlier is still required exactly as instructed (for example [thoughts: …] first and [mood: …] last, when requested). Before the visible reply (right after the [thoughts] line if you write one), add one line in exactly this form: [directed: …] saying in under 15 words how this reply carries out the director's instruction. The app reads and hides these lines; never mention them in the story.";
 const DIRECTED_TAG=/\[\s*direct(?:ed|ion|or)\s*:\s*([^\]]*)\]/gi;
 // While streaming: hide finished tags and one still arriving at the end ("[dir", "[directed: She").
 function stripDirectedWhileStreaming(text){

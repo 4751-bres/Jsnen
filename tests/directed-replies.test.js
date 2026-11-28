@@ -14,7 +14,9 @@ test('a directed reply hides its [directed: …] line and keeps how it was carri
   assert.equal(plain.content,'No tag here [d] at all.');
   assert.equal(core.stripDirectedWhileStreaming('Hello.\n[dire'),'Hello.');
   assert.equal(core.stripDirectedWhileStreaming('Hello.\n[directed: she ad'),'Hello.');
-  assert.match(require('node:vm').runInContext('DIRECTED_INSTRUCTION',core),/\[directed: …\]/);
+  assert.match(require('node:vm').runInContext('DIRECTED_INSTRUCTION',core),/Before the visible reply[\s\S]*\[directed: …\]/);
+  const lead={content:'[directed: Max confesses]\nYeah. Good.'};core.applyDirectedTag(lead);
+  assert.equal(lead.content,'Yeah. Good.');assert.equal(lead.directedHow,'Max confesses');
 });
 test('regenerating a directed reply reuses its direction and leaves a newer one waiting',()=>{
   const page=source();
