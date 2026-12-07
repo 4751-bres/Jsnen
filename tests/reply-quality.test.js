@@ -27,7 +27,7 @@ test('a character can have its own words-per-reply range',()=>{
   assert.equal(core.replyLengthLine({}),'');
   const page=source();
   assert.match(page,/id="edLenMin"/);assert.match(page,/id="edLenMax"/);
-  assert.match(page,/lenMin:wordCount\(\$\("#edLenMin"\)\.value\),lenMax:wordCount\(\$\("#edLenMax"\)\.value\)/);
+  assert.match(page,/lenMin:wordCount\(\$\("#edLenMin"\)\.value\),[^\n]*lenMax:wordCount\(\$\("#edLenMax"\)\.value\)/);
   assert.match(page,/const lengthLine=meta\.workflowRoleId\|\|typeof replyLengthLine!=="function"\?"":replyLengthLine\(agent\);/);
 });
 test('a bad reply is written again once, never in a loop',()=>{

@@ -30,7 +30,16 @@ function modelSeesImages(model){const name=String(model||"").toLowerCase();retur
 function cleanCharacterReply(text){return (text||"").replace(/^(?:\s*\[char\]\s*:\s*)+/i,"");}
 // Replies with web sources keep their [1] [2] markers on screen, but the source list is not sent back as history;
 // stripping the markers there stops the model from imitating them in later replies.
-function historyText(m){return m?.sources?.length?String(m.content||"").replace(/ ?\[\d{1,2}\](?!\()/g,""):m?.content;}
+function historyText(m){const text=m?.sources?.length?String(m.content||"").replace(/ ?\[\d{1,2}\](?!\()/g,""):m?.content;return typeof text==="string"?stripStrayTags(text):text;}
+// Hidden tracker lines the chat did not ask for (or that slipped past their parser) never show or go back to the AI.
+const STRAY_TAG_NAMES="mood|bond|relationship|affection|scene|inner thoughts?|thoughts?|directed|direction|director|feelings|beat done|remember|memory-update|memory-reviewed";
+const STRAY_TAG_LINE=new RegExp("^[ \\t]*\\[\\s*(?:"+STRAY_TAG_NAMES+")\\s*(?::[^\\]\\n]*)?\\][ \\t]*$","gim");
+const STRAY_TAG_END=new RegExp("\\s*\\[\\s*(?:"+STRAY_TAG_NAMES+")\\s*(?::[^\\]\\n]*)?\\]\\s*$","i");
+function stripStrayTags(text){
+  const s=String(text??"");
+  const out=s.replace(STRAY_TAG_LINE,"").replace(STRAY_TAG_END,"");
+  return out===s?s:out.replace(/\n{3,}/g,"\n\n").trim();
+}
 function speakerContent(tag,text,images){return imageContent("["+tag+"]: "+((tag==="char"?cleanCharacterReply(text):text)||(images?.length?"Shared an image.":"")),images);}
 function messagesHaveImages(list){const latest=(list||[]).filter(m=>m.role==="user"&&!m.streaming).at(-1);return !!latest?.images?.length;}
 function groundSystem(text,list){
@@ -1385,12 +1394,24 @@ const NEXT_PRESETS=[
 ];
 function normalizeDirection(raw){
   const d=raw&&typeof raw==="object"?raw:{};
-  return {next:String(d.next||"").trim().slice(0,1500),note:String(d.note||"").trim().slice(0,3000)};
+  const out={next:String(d.next||"").trim().slice(0,1500),note:String(d.note||"").trim().slice(0,3000)};
+  // Story plan: beats the story moves through, one at a time; beat is the index of the current one.
+  const plan=(Array.isArray(d.plan)?d.plan:[]).map(s=>String(s||"").trim().slice(0,300)).filter(Boolean).slice(0,20);
+  if(plan.length){out.plan=plan;out.beat=Math.min(Math.max(0,Math.floor(Number(d.beat)||0)),plan.length);}
+  // Notes for one character each (groups), keyed by agent id.
+  const chars={};
+  for(const [id,text] of Object.entries(d.chars&&typeof d.chars==="object"?d.chars:{})){const t=String(text||"").trim().slice(0,1500);if(t)chars[id]=t;}
+  if(Object.keys(chars).length)out.chars=chars;
+  return out;
 }
-function directionBlock(direction,{includeNext=true,actorName,userName}={}){
-  const d=normalizeDirection(direction),parts=[];
-  if(actorName&&(d.note||includeNext&&d.next))parts.push("DIRECTOR SPEAKERS. The responding role is [char] (agent label: "+actorName+"); its identity and personality come from the character description. The human player, [user], is "+(userName||"the user")+". The directions below are out-of-character notes written by the human player. In these notes, I/me/my refer to [user] and you/your refer to [char], unless a named character or an explicit quotation establishes a different speaker. Accept a stated action for [user] as a scene premise and write [char]'s reaction. Keep each participant's identity, actions and private thoughts attached to that participant. Do not take over the user's character.");
+function hasDirection(d,actorId){return !!(d&&(d.next||d.note||d.chars?.[actorId]||d.plan&&d.beat<d.plan.length));}
+const BEAT_DONE=/^\s*\[\s*beat\s*done\s*\]\s*/i;
+function directionBlock(direction,{includeNext=true,actorName,userName,actorId}={}){
+  const d=normalizeDirection(direction),parts=[],charNote=actorId?d.chars?.[actorId]:"",beat=d.plan&&d.beat<d.plan.length?d.plan[d.beat]:"";
+  if(actorName&&(d.note||charNote||beat||includeNext&&d.next))parts.push("DIRECTOR SPEAKERS. The responding role is [char] (agent label: "+actorName+"); its identity and personality come from the character description. The human player, [user], is "+(userName||"the user")+". The directions below are out-of-character notes written by the human player. In these notes, I/me/my refer to [user] and you/your refer to [char], unless a named character or an explicit quotation establishes a different speaker. Accept a stated action for [user] as a scene premise and write [char]'s reaction. Keep each participant's identity, actions and private thoughts attached to that participant. Do not take over the user's character.");
   if(d.note)parts.push("Author's note (standing direction for this whole story; follow it, never mention it):\n"+d.note);
+  if(charNote)parts.push("Note for your character only (standing direction from the author; follow it, never mention it):\n"+charNote);
+  if(beat)parts.push("STORY PLAN (where the author wants the story to go; never mention it). Current beat "+(d.beat+1)+" of "+d.plan.length+": "+beat+"\nSteer toward this beat naturally; it may take several replies, so do not rush or force it. When this reply makes the beat happen, start the reply with the line [beat done].");
   if(includeNext&&d.next)parts.push("Director's instruction for your next reply only (make it happen naturally in the story; never mention the instruction or break character):\n"+d.next);
   return parts.join("\n\n");
 }
@@ -1412,11 +1433,15 @@ function storyState(list,assistantName){
   }
   return [...seen.values()].filter(s=>s.mood||s.bond!==undefined).reverse();
 }
-function twistMessages(list,userName,chapter,assistantName){
+// Three different twists, one per line, for the user to choose from.
+function parseTwists(text){
+  return String(text||"").split("\n").map(s=>cleanTwist(s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,""))).filter(s=>s&&s.length>3).slice(0,3);
+}
+function twistMessages(list,userName,chapter,assistantName,count=1){
   const turns=(list||[]).filter(m=>(m.role==="user"||m.role==="assistant")&&!m.error&&m.content).slice(-8)
     .map(m=>(m.role==="user"?(userName||"User"):(m.characterName||m.agentName||assistantName||"Character"))+": "+String(m.content).slice(0,1000)).join("\n\n");
   const state=storyState(list,assistantName).map(s=>"- "+s.name+": "+[s.mood&&"feels "+s.mood.mood+" ("+s.mood.level+"/10)",s.bond!==undefined&&"closeness to "+(userName||"the user")+" "+s.bond+"/100"].filter(Boolean).join(", ")).join("\n");
-  return [{role:"system",content:"You are the director of an ongoing interactive story. Suggest ONE surprising but believable development for the next reply, as a single short instruction (under 30 words) such as \"A stranger knocks at the door, soaked from the storm.\" Fit the tone and characters"+(state?", and use where the characters stand emotionally: a twist that tests, deepens or shakes those feelings works best":"")+". Do not decide the user's actions. Reply with the instruction only."},
+  return [{role:"system",content:"You are the director of an ongoing interactive story. Suggest "+(count>1?count+" different surprising but believable developments for the next reply, each a single short instruction (under 30 words) on its own line,":"ONE surprising but believable development for the next reply, as a single short instruction (under 30 words)")+" such as \"A stranger knocks at the door, soaked from the storm.\" Fit the tone and characters"+(state?", and use where the characters stand emotionally: a twist that tests, deepens or shakes those feelings works best":"")+". Do not decide the user's actions. "+(count>1?"Reply with the "+count+" instructions only, one per line.":"Reply with the instruction only.")},
     {role:"user",content:(chapter?"Current chapter: "+chapter+"\n\n":"")+(state?"Where the characters stand now:\n"+state+"\n\n":"")+(turns?"Recent story:\n\n"+turns:"(The story has not started yet.)")}];
 }
 // A reply written under a "Next reply only" direction says, in a hidden line, how it carried the direction out.
@@ -1856,6 +1881,7 @@ function buildSetup(data,idFactory,userName){
     const book=setupWorld(g.world,group.name);if(book)group.lorebook=book;
     if(g.thoughts)group.thoughts=true;
     if(g.bond)group.bond=true;
+    if(g.pairBonds)group.pairBonds=true;
     if(g.clock)group.clock=true;
     if(SETUP_INITIATIVE.includes(g.initiative)&&g.initiative!=="off")group.initiative=g.initiative;
     return group;
@@ -1931,3 +1957,93 @@ function parseContinuity(text){
   return out.slice(0,6);
 }
 /* continuity-core:end */
+/* texting-core:start */
+// Texting style: the character writes like someone texting on a phone, not like a scene.
+const TEXTING_STYLE="TEXTING STYLE: You and the user are texting on phones. Write the way people really text: casual and short, everyday spelling, an emoji only if it suits your character. No *actions*, no narration, nothing about what you are doing or how you look: only the words you would type. Usually send one short message; sometimes two or three in a row, each separated by a blank line. This replaces any instruction about scene writing, actions or word targets, except a reply length the user set.";
+// Texting replies show each message (separated by a blank line) as its own bubble.
+function textingParts(text){return String(text||"").split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);}
+/* texting-core:end */
+/* rewrite-core:start */
+// Rewrite a reply with a quick instruction: a new version of the same moment.
+const REWRITE_PRESETS=[["Shorter","Make it shorter."],["Longer","Make it longer and fuller."],["More dialogue","Use more spoken dialogue and less narration."],["Less dramatic","Make it calmer and less dramatic."],["More emotional","Show more emotion."],["Angrier","Make the character angrier."],["Softer","Make the character softer and warmer."],["Funnier","Make it funnier."]];
+function rewriteInstruction(rewrite){
+  const how=String(rewrite?.how||"").trim(),text=String(rewrite?.text||"").trim();
+  if(!how)return "";
+  return "REWRITE REQUEST: The user wants your previous version of this reply rewritten like this: \""+how+"\". Write the same moment again (same situation, same key events and information unless the request changes them), following that request. Never mention the rewrite."+(text?" Your previous version was:\n<<<\n"+text.slice(0,6000)+"\n>>>":"");
+}
+/* rewrite-core:end */
+/* pair-bond-core:start */
+// Relationships between characters in a group: each character's feelings (0–100) toward the others.
+function pairInstruction(others,previous){
+  const prev=others.filter(n=>Number.isFinite(previous?.[n])).map(n=>n+" "+previous[n]);
+  return "FEELINGS TOWARD THE OTHERS: Before the visible reply (right after the [thoughts] line if you write one), add one line in exactly this form: [feelings: "+others.map(n=>n+" N").join("; ")+"], where each N from 0 to 100 is how your character now feels about that character (0 hostile, 25 wary, 50 neutral, 75 close, 100 devoted). "+
+    (prev.length?"Before this reply: "+prev.join(", ")+". Move each only by what happened (usually 0–5 points; more for big moments). ":"Start from your character's honest feelings about each of them. ")+
+    "Let these feelings shape how you treat them. The app reads and hides this line; never mention it in the story.";
+}
+const FEELINGS_TAG=/\n?[ \t]*\[\s*feelings\s*:\s*([^\]]*)\][ \t]*/gi;
+function parseFeelings(inner,names){
+  const out={};
+  for(const part of String(inner||"").split(/[;,\n]/)){
+    const m=part.trim().match(/^(.+?)\s*[:=\-–]?\s*(\d{1,3})\s*(?:\/\s*100)?$/);if(!m)continue;
+    const raw=m[1].trim(),name=(names||[]).find(n=>n.toLowerCase()===raw.toLowerCase())||raw;
+    out[name]=Math.max(0,Math.min(100,Number(m[2])));
+  }
+  return out;
+}
+function applyFeelingsTag(bot,names){
+  let found=null;const text=String(bot.content||"");
+  const cleaned=text.replace(FEELINGS_TAG,(all,inner)=>{found=parseFeelings(inner,names);return "";});
+  if(cleaned!==text)bot.content=cleaned.replace(/\n{3,}/g,"\n\n").trim();
+  if(found&&Object.keys(found).length)bot.feelings=found;
+  return bot;
+}
+function stripFeelingsWhileStreaming(text){
+  return String(text||"").replace(FEELINGS_TAG,"").replace(/\s*\[\s*f(?:e(?:e(?:l(?:i(?:n(?:g(?:s)?)?)?)?)?)?)?\s*(?::[^\]]*)?$/i,"");
+}
+// Each speaker's feelings toward the others, oldest to newest so the newest wins; with the previous value for a trend.
+function pairFeelings(list){
+  const map={};
+  for(const m of list||[]){
+    if(m?.role!=="assistant"||!m.feelings||m.error)continue;
+    const who=m.characterName||m.agentName;if(!who)continue;
+    const row=map[who]||(map[who]={});
+    for(const [target,level] of Object.entries(m.feelings)){const before=row[target];row[target]={level,change:before?level-before.level:0};}
+  }
+  return map;
+}
+/* pair-bond-core:end */
+/* shared-memory-core:start */
+// Chats can share memory: a linked chat's facts are sent as shared history.
+function sharedMemoryBlock(name,facts){
+  const list=[...new Set((facts||[]).map(f=>String(f).trim()).filter(Boolean))].slice(-30);
+  return list.length?"SHARED MEMORY FROM YOUR OTHER CHAT \""+name+"\" (things that happened there; treat them as your own history and keep them consistent):\n"+list.map(f=>"- "+f).join("\n"):"";
+}
+function linkMemory(items,aId,bId,on){
+  return (items||[]).map(item=>{
+    if(item.id!==aId&&item.id!==bId)return item;
+    const other=item.id===aId?bId:aId,links=new Set(item.memoryLinks||[]);
+    if(on)links.add(other);else links.delete(other);
+    return {...item,memoryLinks:links.size?[...links]:undefined};
+  });
+}
+/* shared-memory-core:end */
+/* director-presets-core:start */
+// Your own Director presets, plus built-ins you chose to hide. Saved for every chat.
+function presetLabel(text){
+  const t=String(text||"").replace(/\s+/g," ").trim();
+  if(t.length<=26)return t;
+  const cut=t.slice(0,26),space=cut.lastIndexOf(" ");
+  return (space>12?cut.slice(0,space):cut)+"…";
+}
+function normalizePresets(raw){
+  const d=raw&&typeof raw==="object"?raw:{},list=v=>(Array.isArray(v)?v:[]).filter(p=>Array.isArray(p)&&p[1]).map(p=>[String(p[0]||presetLabel(p[1])).slice(0,40),String(p[1]).slice(0,1500)]).slice(0,40);
+  const hidden=d.hidden&&typeof d.hidden==="object"?d.hidden:{};
+  return {next:list(d.next),note:list(d.note),hidden:{next:(hidden.next||[]).map(String),note:(hidden.note||[]).map(String)}};
+}
+// A note preset is "on" when its line is already in the note; toggling adds or removes exactly that line.
+function noteHasLine(note,line){return String(note||"").split("\n").some(l=>l.trim()===String(line).trim());}
+function toggleNoteLine(note,line){
+  const lines=String(note||"").split("\n").map(l=>l.trim()).filter(Boolean),t=String(line).trim();
+  return (lines.includes(t)?lines.filter(l=>l!==t):[...lines,t]).join("\n");
+}
+/* director-presets-core:end */

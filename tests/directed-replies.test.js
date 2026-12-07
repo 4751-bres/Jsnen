@@ -24,8 +24,8 @@ test('regenerating a directed reply reuses its direction and leaves a newer one 
   assert.match(page,/const direction=savedDirection&&meta\.redirect\?\{\.\.\.savedDirection,next:meta\.redirect\}:savedDirection;/);
   assert.match(page,/usedNext=!meta\.redirect&&!meta\.noSearch&&!!direction\.next;/);
   assert.match(page,/delete bot\.redirect;/);
-  assert.match(page,/directed:message\.directed,directedHow:message\.directedHow\}/);
-  assert.match(page,/"directed","directedTracked"\]/);
+  assert.match(page,/directed:message\.directed,directedHow:message\.directedHow[,}]/);
+  assert.match(page,/"directed","directedTracked"[,\]]/);
 });
 test('a 🎬 Directed chip sits next to the mood and opens what was asked and how it was used',()=>{
   const page=source();

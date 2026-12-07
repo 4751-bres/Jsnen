@@ -853,3 +853,30 @@ input[type=range]{accent-color:var(--accent-fill)}
 .continuity-item .btn{width:100%;margin-top:4px}
 .continuity-ok{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:14.5px}
 .continuity-ok svg{color:var(--ok,#4ade80)}
+/* Texting style: each message of a reply is its own bubble */
+.msg.bot.texting .message-text{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.msg.bot.texting .text-bubble{display:block;max-width:88%;padding:8px 13px;border-radius:18px 18px 18px 6px;background:var(--surface-2);border:1px solid var(--line);white-space:pre-wrap}
+.rewrite-tag{color:var(--text-3)}
+/* Relationships between characters */
+.rel-list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.rel-row{display:grid;grid-template-columns:1fr;gap:4px;font-size:14px;color:var(--text-2)}
+.rel-who b{color:var(--text)}
+.rel-bar{height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden}
+.rel-bar i{display:block;height:100%;background:var(--accent)}
+.rel-val{font-size:12.5px;color:var(--text-3)}
+.rel-val em{font-style:normal;font-weight:650}.rel-val em.up{color:var(--ok,#4ade80)}.rel-val em.down{color:var(--danger,#f87171)}
+.mem-links{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.mem-links small{color:var(--text-3)}
+/* Director: your own presets, lit presets, twist options, story plan */
+.dir-presets .chip-btn.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--surface-2));color:var(--text)}
+.dir-presets .chip-btn.dim{opacity:.45}
+.dir-presets .chip-btn.own span::before{content:"★ ";color:var(--accent)}
+.dir-presets .chip-btn i{font-style:normal;margin-left:6px;color:var(--text-3)}
+.dir-preset-tools{display:flex;gap:8px;margin-top:6px}
+.dir-preset-tools .btn{min-height:34px;padding:0 10px;font-size:13px}
+.dir-presets .twist-option{text-align:left;white-space:normal;height:auto;padding:8px 12px}
+.dir-plan-now{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding:8px 10px;border-left:2px solid var(--accent);background:var(--surface-2);border-radius:0 8px 8px 0;font-size:13.5px;color:var(--text-2)}
+.dir-plan-now b{color:var(--text)}
+.dir-plan-move{display:flex;gap:8px}
+.dir-plan-move .btn{min-height:32px;padding:0 10px;font-size:13px}
+.dir-plan-now[hidden]{display:none}

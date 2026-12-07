@@ -4,6 +4,7 @@ const $ = s => document.querySelector(s);
 const ICONS={
   clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   star:'<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/>',
+  wand:'<path d="M4 20L14.5 9.5M13 4.5v2M17.5 9h2M16.8 5.2l-1.4 1.4M19 3.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z"/>',
   sparkle:'<path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/>',
   clapper:'<path d="M4 11h16v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 11L3.2 7.6 18.6 3.8l.8 3.4z"/><path d="M8.2 6.6l2.4 3.1M13.2 5.4l2.4 3.1"/>',
   note:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
@@ -372,7 +373,7 @@ function editedMessage(message,text){
   if(!text.trim()&&!message.images?.length)throw new Error("A message needs text or an image.");
   return {...message,content:text,reasoning:"",thoughts:undefined,error:false,edited:true,usage:null,stopped:false,truncated:false,interrupted:null,finish:null,learnedMemory:undefined,pinnedMemory:undefined,memoryForAgent:undefined,memoryReviewed:undefined,memoryAuditReviewed:undefined,memoryUpdates:undefined};
 }
-function variantText(message){return {content:message.content||"",reasoning:message.reasoning||"",thoughts:message.thoughts,error:!!message.error,edited:!!message.edited,usage:message.usage||null,stopped:!!message.stopped,truncated:!!message.truncated,interrupted:message.interrupted||null,finish:message.finish||null,learnedMemory:message.learnedMemory,pinnedMemory:message.pinnedMemory,memoryForAgent:message.memoryForAgent,memoryReviewed:message.memoryReviewed,memoryAuditReviewed:message.memoryAuditReviewed,memoryUpdates:message.memoryUpdates,seenBy:message.seenBy,directed:message.directed,directedHow:message.directedHow};}
+function variantText(message){return {content:message.content||"",reasoning:message.reasoning||"",thoughts:message.thoughts,error:!!message.error,edited:!!message.edited,usage:message.usage||null,stopped:!!message.stopped,truncated:!!message.truncated,interrupted:message.interrupted||null,finish:message.finish||null,learnedMemory:message.learnedMemory,pinnedMemory:message.pinnedMemory,memoryForAgent:message.memoryForAgent,memoryReviewed:message.memoryReviewed,memoryAuditReviewed:message.memoryAuditReviewed,memoryUpdates:message.memoryUpdates,seenBy:message.seenBy,directed:message.directed,directedHow:message.directedHow,rewritten:message.rewritten,feelings:message.feelings};}
 function captureMessageVersions(list,index){
   const message=list[index];
   if(!message)throw new Error("Message not found.");
@@ -440,7 +441,7 @@ function selectMessageVersion(message,target){
   catch(error){toast("Could not switch versions. Browser storage may be full.");return;}
   messages=next;renderChat();renderResponders();
 }
-async function regenerateMessage(message){
+async function regenerateMessage(message,extra={}){
   if(controller||isWorkflow()||message.role!=="assistant")return;
   const index=messages.indexOf(message);if(index<0)return;
   const agent=isGroup()?agents.find(a=>a.id===message.agentId):curAgent();
@@ -451,6 +452,7 @@ async function regenerateMessage(message){
   for(const key of ["agentId","agentName","agentEmoji","characterName","whisperTo"])if(message[key])meta[key]=message[key];
   if(message.sources)meta.forceSearch=true; // a reply that used the web keeps using it when regenerated
   if(message.directed)meta.redirect=message.directed; // and a directed reply keeps its direction
+  if(extra.rewrite)meta.rewrite={how:extra.rewrite,text:cleanCharacterReply(message.content||"")};
   messages=branch.prefix;
   const mood=moodOptions(agent);Object.assign(meta,moodMeta(mood));
   try{
@@ -554,13 +556,17 @@ function updateChatRow(m,d){
     if(m.memoryTracked&&m.streaming)live=stripLearnedMemory(live);
     if(m.memoryAuditTracked&&m.streaming)live=stripMemoryAudit(live);
     if(m.bondTracked&&m.streaming)live=stripBondWhileStreaming(live);
+    if(m.feelingsTracked&&m.streaming)live=stripFeelingsWhileStreaming(live);
+    if(m.planTracked&&m.streaming)live=live.replace(/^\s*\[\s*b(?:e(?:a(?:t(?:\s*(?:d(?:o(?:n(?:e)?)?)?)?)?)?)?)?\s*\]?\s*/i,"");
     if(m.sceneTracked&&m.streaming)live=stripSceneWhileStreaming(live);
     if(m.directedTracked&&m.streaming)live=stripDirectedWhileStreaming(live);
     if(m.thoughtsTracked&&!m.moodTracked&&m.streaming)live=stripPartialMoodTag(live);
-    const shown=m.role==="assistant"?cleanCharacterReply(m.moodTracked&&m.streaming?stripPartialMoodTag(live):live):m.content||"";
+    let shown=m.role==="assistant"?cleanCharacterReply(m.moodTracked&&m.streaming?stripPartialMoodTag(live):live):m.content||"";
+    if(m.role==="assistant"&&!m.streaming&&typeof stripStrayTags==="function")shown=stripStrayTags(shown);
     const who=m.characterName||m.agentName||(!isGroup()&&!isWorkflow()?curAgent()?.name:"")||"";
     d._text.innerHTML=m.searching?'<span class="searching">'+icon("globe")+'Searching the web…</span>'
       :waiting?'<span class="typing-dots'+(m.keepAlives?" busy":"")+'"><i></i><i></i><i></i><span>'+esc(waitingLabel(who,m.waitingOn,m.keepAlives||0,Date.now()-(m.at||Date.now())))+'</span></span>'
+      :m.texting&&!m.streaming&&typeof textingParts==="function"?textingParts(shown).map(part=>'<span class="text-bubble">'+linkCitations(md(part),m.sources)+'</span>').join("")
       :linkCitations(md(shown),m.sources)+(m.streaming?'<span class="cursor"></span>':"");
     d._waitKey=waitKey;
     d._contentValue=m.content;d._streaming=!!m.streaming;d._searching=!!m.searching;
@@ -578,6 +584,7 @@ function updateChatRow(m,d){
   d.className="msg "+(m.role==="user"?"user":m.error?"err":"bot");
   if(d._tinted)d.classList.add("tinted");
   if(m.whisperTo)d.classList.add("whispered");
+  if(m.texting)d.classList.add("texting");
   if(m.workflowStage==="synthesis"&&!m.streaming&&!m.error)d.classList.add("final");
   if(d._showActions)d.classList.add("show-actions");
   const note=m.interrupted?"⚠ connection lost — reply incomplete":m.finish?"⚠ "+(FINISH_NOTES[m.finish]||m.finish):m.truncated?"⚠ "+FINISH_NOTES.length:"";
@@ -586,7 +593,7 @@ function updateChatRow(m,d){
   if(d._star){d._star.classList.toggle("on",!!m.starred);const t=m.starred?"Remove bookmark":"Bookmark message";d._star.title=t;d._star.setAttribute("aria-label",t);}
   const bond=m.bond?'<span class="bond" title="'+esc(bondLabel(m.bond.level))+'">❤ '+m.bond.level+(m.bond.change?'<i class="'+(m.bond.change>0?"up":"down")+'">'+(m.bond.change>0?"+":"")+m.bond.change+'</i>':"")+'</span>':"";
   const whisperName=m.whisperTo&&isGroup()?memberLabel(curGroup(),agentById(m.whisperTo)||{name:"one character"}):"";
-  const meta=(m.whisperTo?'<span class="whisper-tag">🤫 '+(m.role==="user"?"to ":"")+esc(whisperName)+' only</span>':"")+(m.proactive?'<span class="reach-tag" title="Messaged you first">💌 first</span>':"")+(m.starred?'<span class="star-mark" title="Bookmarked">★</span>':"")+bond+(time?'<span>'+time+'</span>':"")+(note?'<span class="w">'+esc(note)+'</span>':"")+
+  const meta=(m.whisperTo?'<span class="whisper-tag">🤫 '+(m.role==="user"?"to ":"")+esc(whisperName)+' only</span>':"")+(m.proactive?'<span class="reach-tag" title="Messaged you first">💌 first</span>':"")+(m.rewritten?'<span class="rewrite-tag" title="Rewritten: '+esc(m.rewritten)+'">✎ '+esc(String(m.rewritten).replace(/\.$/,"").slice(0,28))+'</span>':"")+(m.starred?'<span class="star-mark" title="Bookmarked">★</span>':"")+bond+(time?'<span>'+time+'</span>':"")+(note?'<span class="w">'+esc(note)+'</span>':"")+
     (m.usage?'<span class="tok">'+formatTokens(m.usage.prompt)+" in · "+formatTokens(m.usage.completion)+' out</span>':"");
   if(d._continue)d._continue.hidden=!(m.truncated&&!m.streaming&&messages.at(-1)===m);
   if(d._metaHtml!==meta){d._meta.innerHTML=meta;d._metaHtml=meta;}
@@ -735,6 +742,7 @@ function createChatRow(m){
         const more=document.createElement("button");more.type="button";more.className="copy-msg continue-msg";more.innerHTML=icon("play")+"Continue";more.title="Continue this cut-off reply (uses API)";more.setAttribute("aria-label",more.title);more.hidden=true;more.onclick=()=>continueMessage(m);actions.appendChild(more);d._continue=more;
         if(globalThis.speechSynthesis){const listen=actionButton("speaker","Read aloud",()=>speakMessage(m),"act-speak");actions.appendChild(listen);}
         const regenerate=actionButton("regen","Regenerate reply (uses API)",()=>regenerateMessage(m));regenerate.disabled=!!controller||!!m.streaming;actions.appendChild(regenerate);
+        const rewrite=actionButton("wand","Rewrite with an instruction (uses API)",()=>openRewrite(m));rewrite.disabled=!!controller||!!m.streaming;actions.appendChild(rewrite);
       }
       d._star=actionButton("star","Bookmark message",()=>toggleBookmark(m),"act-star");actions.appendChild(d._star);
       const pin=actionButton("pin","Add to story memory",()=>pinToMemory(m),"act-pin");actions.appendChild(pin);
@@ -873,13 +881,13 @@ function openMessageMenu(m){
   $("#mmPreview").textContent=String(m.content||(m.images?.length?"[image]":"")).replace(/\s+/g," ").trim().slice(0,120);
   $("#mmStar").querySelector("b").textContent=m.starred?"Unbookmark":"Bookmark";
   $("#mmSpeak").hidden=!isBot||!globalThis.speechSynthesis;
-  $("#mmRegen").hidden=!isBot;
-  for(const id of ["#mmEdit","#mmRegen","#mmBranch","#mmDelete"])$(id).disabled=busy;
+  $("#mmRegen").hidden=$("#mmRewrite").hidden=!isBot;
+  for(const id of ["#mmEdit","#mmRegen","#mmRewrite","#mmBranch","#mmDelete"])$(id).disabled=busy;
   closeAll();openSheet("#msgMenu");
 }
 const messageActions={
   mmCopy:async m=>toast(await copyMessageText(m.role==="assistant"?cleanCharacterReply(m.content):m.content||"")?"Copied":"Could not copy"),mmEdit:m=>openMessageEditor(m),mmStar:m=>toggleBookmark(m),mmSpeak:m=>speakMessage(m),
-  mmPin:m=>pinToMemory(m),mmRegen:m=>regenerateMessage(m),mmBranch:m=>branchFromMessage(m),mmDelete:m=>deleteMessage(m)
+  mmPin:m=>pinToMemory(m),mmRegen:m=>regenerateMessage(m),mmRewrite:m=>openRewrite(m),mmBranch:m=>branchFromMessage(m),mmDelete:m=>deleteMessage(m)
 };
 $("#msgMenu").addEventListener("click",e=>{
   const b=e.target.closest(".menu-item");if(!b||b.disabled||!menuMessage)return;
@@ -981,7 +989,7 @@ function openEditor(id){
   const a=id?agents.find(x=>x.id===id):{emoji:"🤖",name:"",prompt:"",model:"",temp:1.0,think:NEW_AGENT_MIN_THINK,matureMoods:matureDefault(),opener:"ai"};
   $("#edTitle").textContent=id?"Edit agent":"New agent";$("#edExportCard").hidden=!id;
   $("#edEmoji").value=a.emoji;$("#edName").value=a.name;$("#edShortName").value=a.shortName||"";$("#edFullName").value=a.fullName||"";$("#edPrompt").value=a.prompt;
-  $("#edModel").value=a.model;$("#edThink").value=a.think||"off";$("#edHistory").value=a.historyLimit??"";editingAvatar=a.avatar||null;renderEditorAvatar();$("#edMoods").checked=!!a.moods;$("#edWebSearch").checked=!!a.webSearch;editingColor=a.color||"";renderColorRow();$("#edThoughts").checked=!!a.thoughts;$("#edOpener").value=openerMode(a);$("#edGreeting").value=a.greeting||"";$("#edGreetingRow").hidden=openerMode(a)!=="text";$("#edInitiative").value=a.initiative||"off";$("#edBond").checked=!!a.bond;fillProviderSelect(a.provider||"");$("#edMemory").value=(a.memory||[]).join("\n");fillVoiceSelect(a.voice||"");$("#edMatureMoods").checked=!!a.matureMoods;$("#edMaxTokens").value=a.maxTokens??"";$("#edLenMin").value=a.lenMin??"";$("#edLenMax").value=a.lenMax??"";
+  $("#edModel").value=a.model;$("#edThink").value=a.think||"off";$("#edHistory").value=a.historyLimit??"";editingAvatar=a.avatar||null;renderEditorAvatar();$("#edMoods").checked=!!a.moods;$("#edWebSearch").checked=!!a.webSearch;editingColor=a.color||"";renderColorRow();$("#edThoughts").checked=!!a.thoughts;$("#edOpener").value=openerMode(a);$("#edGreeting").value=a.greeting||"";$("#edGreetingRow").hidden=openerMode(a)!=="text";$("#edInitiative").value=a.initiative||"off";$("#edBond").checked=!!a.bond;fillProviderSelect(a.provider||"");$("#edMemory").value=(a.memory||[]).join("\n");fillVoiceSelect(a.voice||"");$("#edMatureMoods").checked=!!a.matureMoods;$("#edMaxTokens").value=a.maxTokens??"";$("#edLenMin").value=a.lenMin??"";$("#edStyle").value=a.style==="texting"?"texting":"";$("#edLenMax").value=a.lenMax??"";
   const offOption=$("#edThink").querySelector('option[value="off"]');offOption.disabled=offOption.hidden=!id;
   $("#edTemp").value=a.temp;$("#tempVal").textContent=Number(a.temp).toFixed(1);syncTempState();
   $("#delAgent").hidden=!(id&&agents.length>1);
@@ -1019,7 +1027,7 @@ $("#addAgent").onclick=()=>openEditor(null);
 $("#saveAgent").onclick=()=>{
   const name=$("#edName").value.trim()||"Agent";
   const data={emoji:$("#edEmoji").value.trim(),name,shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,prompt:$("#edPrompt").value.trim(),
-    model:$("#edModel").value.trim(),temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
+    model:$("#edModel").value.trim(),temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),style:$("#edStyle").value==="texting"?"texting":undefined,lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
   if(editingId){Object.assign(agents.find(a=>a.id===editingId),data);}
   else{const a={id:uid(),...data,think:newAgentThink(data.think)};agents.push(a);currentKind="agent";currentId=a.id;store.kind="agent";store.cur=a.id;}
   store.agents=agents;renderAgents();loadConv();closeAll();toast("Agent saved");
@@ -1028,7 +1036,7 @@ $("#dupAgent").onclick=()=>{
   // duplicate using the current form values, so any edits carry into the copy
   const data={emoji:$("#edEmoji").value.trim(),name:($("#edName").value.trim()||"Agent")+" copy",shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,
     prompt:$("#edPrompt").value.trim(),model:$("#edModel").value.trim(),
-    temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
+    temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),style:$("#edStyle").value==="texting"?"texting":undefined,lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
   const a={id:uid(),...data,think:newAgentThink(data.think)};agents.push(a);store.agents=agents;
   currentKind="agent";currentId=a.id;store.kind="agent";store.cur=a.id;
   renderAgents();loadConv();openEditor(a.id);toast("Agent duplicated");
@@ -1141,7 +1149,7 @@ function openGroupEditor(id){
   $("#grRoleplay").checked=groupRoleplayDraft.enabled;$("#grRpSetting").value=groupRoleplayDraft.setting;
   $("#grRpOpening").value=groupRoleplayDraft.opening;$("#grRpUserName").value=groupRoleplayDraft.user.name;
   $("#grRpUserDescription").value=groupRoleplayDraft.user.description;renderPersonaChoices();$("#grRpMature").checked=groupRoleplayDraft.mature;
-  $("#grRpAdult").checked=groupRoleplayDraft.mature;$("#grRpMoods").checked=g.moods!==false;$("#grRpThoughts").checked=!!g.thoughts;$("#grClock").checked=!!g.clock;$("#grInitiative").value=g.initiative||"off";$("#grRpBond").checked=!!g.bond;
+  $("#grRpAdult").checked=groupRoleplayDraft.mature;$("#grRpMoods").checked=g.moods!==false;$("#grRpThoughts").checked=!!g.thoughts;$("#grClock").checked=!!g.clock;$("#grInitiative").value=g.initiative||"off";$("#grRpBond").checked=!!g.bond;$("#grPairBonds").checked=!!g.pairBonds;
   $("#grRoleplay").onchange=renderRoleplayEditor;
   $("#grRpMature").onchange=()=>{$("#grRpAdultRow").style.display=$("#grRpMature").checked&&!matureDefault()?"flex":"none";if(!$("#grRpMature").checked)$("#grRpAdult").checked=false;};
   renderRoleplayEditor();$("#delGroup").style.display=id?"":"none";
@@ -1200,9 +1208,13 @@ function memoryFor(agent){
   const lore=[...activeLore(agent?.lorebook,recent),...(owner!==agent?activeLore(owner.lorebook,recent):[])];
   const known=new Set((owner.memory||[]).map(memoryFactKey));
   const learned=learnedMemoryEntries(messages,agent?.id||null).filter(({fact})=>!known.has(memoryFactKey(fact)));
+  const shared=(owner.memoryLinks||[]).map(id=>{
+    const other=agents.find(a=>a.id===id)||groups.find(g=>g.id===id);if(!other)return "";
+    return sharedMemoryBlock(shownName(other),[...(other.memory||[]),...learnedMemoryEntries(store.conv(id),null).map(e=>e.fact)]);
+  });
   return [memoryBlock(owner.memory,[...new Set(lore)]),learned.length&&
     "LEARNED CHAT MEMORY (context from earlier exchanges; follow newer established facts when they differ):\n"+
-    learned.map(({fact})=>"- "+fact).join("\n")].filter(Boolean).join("\n\n");
+    learned.map(({fact})=>"- "+fact).join("\n"),...shared].filter(Boolean).join("\n\n");
 }
 function pinToMemory(m){
   const owner=memoryOwner();if(!owner)return;
@@ -1330,7 +1342,7 @@ $("#saveGroup").onclick=()=>{
   const roleplay=collectRoleplayEditor(members),errors=validateRoleplay(roleplay,members,matureDefault()||$("#grRpAdult").checked);
   if(errors.includes("adult-confirmation")){toast("Confirm that you are an adult");return;}
   if(errors.length){toast("Complete the roleplay character details");return;}
-  const data={emoji:$("#grEmoji").value.trim(),name:$("#grName").value.trim()||"Group",members,roleplay,discussRounds:groupRounds({discussRounds:$("#grRounds").value}),memory:memoryLines($("#grMemory").value),historyLimit:$("#grHistory").value,moods:$("#grRpMoods").checked,thoughts:$("#grRpThoughts").checked||undefined,clock:$("#grClock").checked||undefined,initiative:$("#grInitiative").value==="off"?undefined:$("#grInitiative").value,bond:$("#grRpBond").checked||undefined};
+  const data={emoji:$("#grEmoji").value.trim(),name:$("#grName").value.trim()||"Group",members,roleplay,discussRounds:groupRounds({discussRounds:$("#grRounds").value}),memory:memoryLines($("#grMemory").value),historyLimit:$("#grHistory").value,moods:$("#grRpMoods").checked,thoughts:$("#grRpThoughts").checked||undefined,clock:$("#grClock").checked||undefined,initiative:$("#grInitiative").value==="off"?undefined:$("#grInitiative").value,bond:$("#grRpBond").checked||undefined,pairBonds:$("#grPairBonds").checked||undefined};
   if(editingGroupId){Object.assign(groups.find(g=>g.id===editingGroupId),data);}
   else{const g={id:uid(),...data};groups.push(g);currentKind="group";currentId=g.id;store.kind="group";store.cur=g.id;}
   store.groups=groups;renderAgents();loadConv();closeAll();toast("Group saved");
@@ -2082,7 +2094,7 @@ function openMemorySheet(){
   $("#memText").value=(owner.memory||[]).join("\n");$("#memSuggestions").innerHTML="";$("#memAddPicked").hidden=true;
   $("#memTitle").textContent="Story memory · "+(owner.name||"chat");
   $("#memAuto").checked=owner.autoMemory!==false;
-  renderLearnedMemory();
+  renderLearnedMemory();renderMemoryLinks();
   closeAll();openSheet("#memorySheet");
 }
 $("#memSuggest").onclick=async()=>{
@@ -2118,42 +2130,175 @@ $("#memMenu").onclick=openMemorySheet;
 function directionFor(id){try{return normalizeDirection(JSON.parse(localStorage.getItem("ds_dir_"+id)));}catch(e){return normalizeDirection(null);}}
 function saveDirection(id,d){
   const v=normalizeDirection(d);
-  try{if(v.next||v.note)localStorage.setItem("ds_dir_"+id,JSON.stringify(v));else localStorage.removeItem("ds_dir_"+id);}catch(e){toast("Could not save the direction.");}
+  try{if(v.next||v.note||v.plan||v.chars)localStorage.setItem("ds_dir_"+id,JSON.stringify(v));else localStorage.removeItem("ds_dir_"+id);}catch(e){toast("Could not save the direction.");}
 }
 function renderDirectorBar(){
   const bar=$("#directorBar"),d=currentId&&!isWorkflow()?directionFor(currentId):{next:"",note:""};
-  bar.hidden=!d.next&&!d.note;if(bar.hidden){bar.innerHTML="";return;}
+  bar.hidden=!d.next&&!d.note&&!d.plan;if(bar.hidden){bar.innerHTML="";return;}
   bar.innerHTML=(d.next?'<button type="button" class="dir-pill next" data-open>'+icon("clapper")+'<span><b>Next reply:</b> '+esc(d.next)+'</span></button><button type="button" class="dir-x" data-clear-next aria-label="Remove next-reply direction">'+icon("x")+'</button>':"")+
-    (d.note?'<button type="button" class="dir-pill note" data-open>'+icon("note")+'<span><b>Note</b></span></button>':"");
+    (d.note?'<button type="button" class="dir-pill note" data-open>'+icon("note")+'<span><b>Note</b></span></button>':"")+
+    (d.plan?'<button type="button" class="dir-pill plan" data-open>'+icon("book")+'<span><b>'+(d.beat<d.plan.length?"Plan "+(d.beat+1)+"/"+d.plan.length:"Plan done")+'</b></span></button>':"");
   bar.querySelectorAll("[data-open]").forEach(b=>b.onclick=openDirector);
   const x=bar.querySelector("[data-clear-next]");if(x)x.onclick=()=>{saveDirection(currentId,{...directionFor(currentId),next:""});renderDirectorBar();toast("Direction removed");};
 }
+let presetEditing=false;
+function directorPresets(){try{return normalizePresets(JSON.parse(localStorage.getItem("ds_dir_presets")||"null"));}catch(e){return normalizePresets(null);}}
+function saveDirectorPresets(p){try{localStorage.setItem("ds_dir_presets",JSON.stringify(normalizePresets(p)));return true;}catch(e){toast("Could not save the preset.");return false;}}
+function presetLine(text){const rp=isGroup()&&isRoleplayGroup(curGroup())?curGroup().roleplay:null;return String(text).replace("{{user}}",rp?.user?.name||"the user");}
+// Built-in and saved presets for one box ("next" or "note"); in edit mode hidden ones show too, and a tap hides/deletes.
+function renderPresetRow(kind){
+  const p=directorPresets(),builtIn=kind==="next"?NEXT_PRESETS:NOTE_PRESETS,box=$(kind==="next"?"#dirNextPresets":"#dirPresets");
+  const items=[...builtIn.map(([label,text])=>({label,text,own:false,hidden:p.hidden[kind].includes(label)})),...p[kind].map(([label,text])=>({label,text,own:true,hidden:false}))]
+    .filter(item=>presetEditing||!item.hidden);
+  const note=$("#dirNote").value;
+  box.innerHTML=items.map((item,i)=>{
+    const on=kind==="note"&&!presetEditing&&noteHasLine(note,presetLine(item.text));
+    return '<button type="button" class="chip-btn all'+(on?" on":"")+(item.hidden?" dim":"")+(item.own?" own":"")+'" data-i="'+i+'" aria-pressed="'+on+'"><span>'+esc(item.label)+'</span>'+(presetEditing?'<i aria-hidden="true">'+(item.hidden?"＋":"×")+'</i>':"")+'</button>';
+  }).join("");
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    const item=items[Number(b.dataset.i)];
+    if(presetEditing){
+      const next=directorPresets();
+      if(item.own)next[kind]=next[kind].filter(([l,t])=>!(l===item.label&&t===item.text));
+      else next.hidden[kind]=item.hidden?next.hidden[kind].filter(l=>l!==item.label):[...next.hidden[kind],item.label];
+      if(saveDirectorPresets(next))renderPresetRow(kind);
+      return;
+    }
+    const line=presetLine(item.text);
+    if(kind==="next")$("#dirNext").value=line;
+    else{$("#dirNote").value=toggleNoteLine($("#dirNote").value,line);renderPresetRow("note");}
+  });
+}
+function renderPlanNow(d){
+  const box=$("#dirPlanNow");
+  if(!d.plan){box.hidden=true;box.innerHTML="";return;}
+  box.hidden=false;
+  box.innerHTML=(d.beat<d.plan.length?'<span><b>Now: beat '+(d.beat+1)+' of '+d.plan.length+'</b> · '+esc(d.plan[d.beat])+'</span>':'<span><b>Plan done</b> · all '+d.plan.length+' beats reached</span>')+
+    '<span class="dir-plan-move"><button type="button" class="btn ghost" data-beat="-1"'+(d.beat<=0?" disabled":"")+'>‹ Back</button><button type="button" class="btn ghost" data-beat="1"'+(d.beat>=d.plan.length?" disabled":"")+'>Skip ›</button></span>';
+  box.querySelectorAll("[data-beat]").forEach(b=>b.onclick=()=>{
+    const cur=directionFor(currentId);if(!cur.plan)return;
+    const next={...cur,beat:Math.min(cur.plan.length,Math.max(0,cur.beat+Number(b.dataset.beat)))};
+    saveDirection(currentId,next);renderPlanNow(normalizeDirection(next));renderDirectorBar();
+  });
+}
+function renderCharNotes(d){
+  const group=isGroup()?curGroup():null,mems=group?groupMembers(group):[];
+  $("#dirCharsBox").hidden=!group||mems.length<2;
+  $("#dirChars").innerHTML=mems.map(a=>{
+    const name=memberLabel(group,a);
+    return '<label for="dirChar-'+esc(a.id)+'">'+esc(name)+'</label><textarea class="field dir-char" rows="2" id="dirChar-'+esc(a.id)+'" data-id="'+esc(a.id)+'" placeholder="e.g. '+esc(name)+' is suspicious of you but hides it">'+esc(d.chars?.[a.id]||"")+'</textarea>';
+  }).join("");
+}
+// The latest beat this chat has reached moves on once (a regenerate of the same reply does not skip two).
+function advanceBeat(convId,fromBeat){
+  const d=directionFor(convId);if(!d.plan||d.beat!==fromBeat)return;
+  saveDirection(convId,{...d,beat:fromBeat+1});
+  if(convId===currentId)renderDirectorBar();
+  toast(fromBeat+1<d.plan.length?"🎬 Story plan: beat "+(fromBeat+1)+" reached · next: "+d.plan[fromBeat+1]:"🎬 Story plan: all beats reached");
+}
 function openDirector(){
   if(isWorkflow()){toast("The director works in agent and group chats.");return;}
-  const d=directionFor(currentId);$("#dirNext").value=d.next;$("#dirNote").value=d.note;
-  $("#dirNextPresets").innerHTML=NEXT_PRESETS.map(([label],i)=>'<button type="button" class="chip-btn all" data-i="'+i+'"><span>'+esc(label)+'</span></button>').join("");
-  $("#dirNextPresets").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("#dirNext").value=NEXT_PRESETS[Number(b.dataset.i)][1];});
-  $("#dirPresets").innerHTML=NOTE_PRESETS.map(([label],i)=>'<button type="button" class="chip-btn all" data-i="'+i+'"><span>'+esc(label)+'</span></button>').join("");
-  $("#dirPresets").querySelectorAll("button").forEach(b=>b.onclick=()=>{
-    const roleplay=isGroup()&&isRoleplayGroup(curGroup())?curGroup().roleplay:null;
-    const line=NOTE_PRESETS[Number(b.dataset.i)][1].replace("{{user}}",roleplay?.user?.name||"the user"),box=$("#dirNote");
-    if(!box.value.includes(line))box.value=(box.value.trim()?box.value.trim()+"\n":"")+line;
-  });
+  const d=directionFor(currentId);$("#dirNext").value=d.next;$("#dirNote").value=d.note;$("#dirPlan").value=(d.plan||[]).join("\n");
+  presetEditing=false;$("[data-edit-presets]").textContent="Edit presets";$("#dirTwistOptions").innerHTML="";
+  renderPresetRow("next");renderPresetRow("note");renderPlanNow(d);renderCharNotes(d);
   closeAll();openSheet("#directorSheet");
 }
-$("#dirSave").onclick=()=>{saveDirection(currentId,{next:$("#dirNext").value,note:$("#dirNote").value});closeAll();renderDirectorBar();toast("🎬 Direction saved");};
-$("#dirClear").onclick=()=>{$("#dirNext").value="";$("#dirNote").value="";saveDirection(currentId,{});renderDirectorBar();};
+$("#dirNote").addEventListener("input",()=>{if(!presetEditing)renderPresetRow("note");});
+$("[data-edit-presets]").onclick=e=>{presetEditing=!presetEditing;e.target.textContent=presetEditing?"Done":"Edit presets";renderPresetRow("next");renderPresetRow("note");if(presetEditing)toast("Tap × to hide or delete a preset, ＋ to bring one back");};
+document.querySelectorAll("[data-save-preset]").forEach(b=>b.onclick=()=>{
+  const kind=b.dataset.savePreset,text=$(kind==="next"?"#dirNext":"#dirNote").value.trim();
+  const line=kind==="note"?(text.split("\n").map(s=>s.trim()).filter(Boolean).pop()||""):text;
+  if(!line){toast("Write something in the box first.");return;}
+  const p=directorPresets();
+  if(p[kind].some(([,t])=>t===line)){toast("That preset is already saved.");return;}
+  p[kind]=[...p[kind],[presetLabel(line),line]];
+  if(saveDirectorPresets(p)){renderPresetRow(kind);toast("Saved as a preset for every chat");}
+});
+$("#dirSave").onclick=()=>{
+  const old=directionFor(currentId),plan=$("#dirPlan").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  // A changed current beat restarts at the first beat that differs; an unchanged plan keeps its place.
+  let beat=old.beat||0;
+  if(old.plan){const same=old.plan.findIndex((b,i)=>plan[i]!==b);if(same!==-1&&same<=beat)beat=same;}else beat=0;
+  const chars={};document.querySelectorAll("#dirChars .dir-char").forEach(t=>{if(t.value.trim())chars[t.dataset.id]=t.value;});
+  saveDirection(currentId,{next:$("#dirNext").value,note:$("#dirNote").value,plan,beat,chars});closeAll();renderDirectorBar();toast("🎬 Direction saved");
+};
+$("#dirClear").onclick=()=>{$("#dirNext").value="";$("#dirNote").value="";$("#dirPlan").value="";document.querySelectorAll("#dirChars .dir-char").forEach(t=>t.value="");saveDirection(currentId,{});renderDirectorBar();renderPresetRow("note");renderPlanNow({});};
 $("#dirTwist").onclick=async()=>{
   if(!anyProviderReady()){toast("Add your API key in Settings");return;}
   const b=$("#dirTwist");b.disabled=true;const label=b.innerHTML;b.innerHTML=icon("dice")+"Thinking…";
   try{
     const roleplay=isGroup()&&isRoleplayGroup(curGroup())?curGroup().roleplay:null;
-    const twist=(await quickCompletion(twistMessages(messages,roleplay?.user?.name,(chaptersFor(currentId).at(-1)||{}).title||"",isGroup()?"":curAgent()?.name),undefined,120));
-    if(cleanTwist(twist))$("#dirNext").value=cleanTwist(twist);else toast("No idea came back. Try again.");
+    const text=await quickCompletion(twistMessages(messages,roleplay?.user?.name,(chaptersFor(currentId).at(-1)||{}).title||"",isGroup()?"":curAgent()?.name,3),undefined,320);
+    const options=parseTwists(text);
+    if(!options.length){toast("No idea came back. Try again.");return;}
+    $("#dirTwistOptions").innerHTML=options.map((t,i)=>'<button type="button" class="chip-btn all twist-option" data-i="'+i+'"><span>'+esc(t)+'</span></button>').join("");
+    $("#dirTwistOptions").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("#dirNext").value=options[Number(b.dataset.i)];$("#dirTwistOptions").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));});
   }catch(e){toast("Could not get a twist: "+e.message);}
   finally{b.disabled=false;b.innerHTML=label;}
 };
 $("#dirMenu").onclick=openDirector;
+
+/* ---------- Relationships between characters (roleplay groups) ---------- */
+// The other characters this speaker should report feelings about, or null when the group does not track them.
+function pairNamesFor(agent,meta){
+  if(meta?.workflowRoleId||meta?.noSearch||!isGroup())return null;
+  const group=curGroup();if(!group?.pairBonds||!isRoleplayGroup(group))return null;
+  const others=groupMembers(group).filter(a=>a.id!==agent.id).map(a=>roleplayCharacter(group,a).name).filter(Boolean);
+  return others.length?others:null;
+}
+function renderRelationships(){
+  const group=curGroup();$("#relOn").checked=!!group?.pairBonds;
+  const map=pairFeelings(messages),rows=[];
+  for(const [who,targets] of Object.entries(map))for(const [target,v] of Object.entries(targets)){
+    rows.push('<div class="rel-row"><span class="rel-who"><b>'+esc(who)+'</b> → '+esc(target)+'</span><span class="rel-bar"><i style="width:'+v.level+'%"></i></span><span class="rel-val">'+v.level+' · '+esc(bondLabel(v.level))+(v.change?' <em class="'+(v.change>0?"up":"down")+'">'+(v.change>0?"+":"")+v.change+'</em>':"")+'</span></div>');
+  }
+  $("#relList").innerHTML=rows.length?rows.join(""):'<div class="hint" style="margin:0">'+(group?.pairBonds?"Feelings appear after the characters' next replies.":"Turn this on and each character's feelings toward the others start with their next reply.")+'</div>';
+}
+$("#relMenu").onclick=()=>{if(!isGroup())return;closeAll();renderRelationships();openSheet("#relSheet");};
+$("#relOn").onchange=e=>{
+  const group=curGroup();if(!group)return;
+  group.pairBonds=e.target.checked||undefined;
+  try{store.groups=groups;}catch(err){toast("Could not save.");return;}
+  renderRelationships();
+};
+
+/* ---------- Shared memory between chats ---------- */
+function renderMemoryLinks(){
+  const owner=memoryOwner(),box=$("#memLinks");if(!owner){box.innerHTML="";return;}
+  const links=new Set(owner.memoryLinks||[]);
+  const others=[...agents.map(a=>({item:a,kind:"agent"})),...groups.map(g=>({item:g,kind:"group"}))].filter(({item})=>item.id!==owner.id);
+  box.innerHTML=others.map(({item,kind})=>'<label class="toggle-row"><input type="checkbox" data-id="'+esc(item.id)+'" data-kind="'+kind+'"'+(links.has(item.id)?" checked":"")+' /><span>'+esc((item.emoji?item.emoji+" ":"")+shownName(item))+(kind==="group"?' <small>(group)</small>':"")+'</span></label>').join("");
+  box.querySelectorAll("input").forEach(input=>input.onchange=()=>{
+    const on=input.checked,otherId=input.dataset.id,ownerKind=isGroup()?"group":"agent";
+    let nextAgents=agents,nextGroups=groups;
+    if(ownerKind==="agent"&&input.dataset.kind==="agent")nextAgents=linkMemory(agents,owner.id,otherId,on);
+    else if(ownerKind==="group"&&input.dataset.kind==="group")nextGroups=linkMemory(groups,owner.id,otherId,on);
+    else{
+      nextAgents=linkMemory(agents,ownerKind==="agent"?owner.id:otherId,ownerKind==="agent"?otherId:owner.id,on);
+      nextGroups=linkMemory(groups,ownerKind==="group"?owner.id:otherId,ownerKind==="group"?otherId:owner.id,on);
+    }
+    try{store.agents=nextAgents;store.groups=nextGroups;}catch(e){toast("Could not save.");input.checked=!on;return;}
+    agents=nextAgents;groups=normalizeStoredGroups(nextGroups,agents);
+    toast(on?"Memory shared with "+input.parentElement.textContent.trim():"No longer sharing memory");
+  });
+}
+
+/* ---------- Rewrite a reply with a quick instruction ---------- */
+let rewriteTarget=null;
+function openRewrite(m){
+  if(controller||!m||m.streaming||m.role!=="assistant"){toast("Wait for the reply to finish.");return;}
+  rewriteTarget=m;$("#rwText").value="";
+  $("#rwPresets").innerHTML=REWRITE_PRESETS.map(([label],i)=>'<button type="button" class="chip-btn all" data-i="'+i+'"><span>'+esc(label)+'</span></button>').join("");
+  $("#rwPresets").querySelectorAll("button").forEach(b=>b.onclick=()=>runRewrite(REWRITE_PRESETS[Number(b.dataset.i)][1]));
+  closeAll();openSheet("#rewriteSheet");
+}
+function runRewrite(how){
+  const m=rewriteTarget,text=String(how||"").trim();
+  if(!text){toast("Pick a change or write how to rewrite it.");return;}
+  rewriteTarget=null;closeAll();
+  if(m&&messages.includes(m))regenerateMessage(m,{rewrite:text});
+}
+$("#rwGo").onclick=()=>runRewrite($("#rwText").value);
 
 /* ---------- Continuity check: one request compares the recent story with memory, world info and the cast ---------- */
 let continuityRunning=false;
@@ -2662,7 +2807,7 @@ async function streamCompletion(agent,apiMessages,meta={}){
       auditPlan=memoryAuditPlan(conversationMessages,group?agent.id:undefined,bot.memoryForAgent,memory.memory||[]);
     }
   }
-  delete bot.noSearch;delete bot.forceSearch;delete bot.opener;delete bot.continueTurn;delete bot.redirect;delete bot.autoRetry;if(search)bot.searching=true;if(meta.proactive)bot.proactive=true;
+  delete bot.noSearch;delete bot.forceSearch;delete bot.opener;delete bot.continueTurn;delete bot.redirect;delete bot.autoRetry;delete bot.rewrite;if(search)bot.searching=true;if(meta.proactive)bot.proactive=true;
   if(typeof thoughtsWanted==="function"&&thoughtsWanted(agent,meta))bot.thoughtsTracked=true;
   let bondBefore;
   if(typeof clockWanted==="function"&&clockWanted(meta))bot.sceneTracked=true;
@@ -2676,7 +2821,7 @@ async function streamCompletion(agent,apiMessages,meta={}){
   controller=new AbortController();
   const signal=controller.signal;
   setSending(true);renderResponders();renderChat();acquireWakeLock();
-  let aborted=false,usedNext=false,sentDirectionNext="";
+  let aborted=false,usedNext=false,sentDirectionNext="",sentBeat=-1;
   const waitTicker=typeof setInterval==="function"?setInterval(()=>{if(bot.streaming&&!bot.content&&!bot.reasoning)scheduleStreamPaint(bot);else clearInterval(waitTicker);},1000):null;
   try{
     if(search){
@@ -2707,12 +2852,22 @@ async function streamCompletion(agent,apiMessages,meta={}){
     // Apply the scene direction last, with the author and replying character explicitly identified.
     const lengthLine=meta.workflowRoleId||typeof replyLengthLine!=="function"?"":replyLengthLine(agent);
     if(lengthLine)payload.messages=[...payload.messages,{role:"system",content:lengthLine}];
+    if(agent.style==="texting"&&!meta.workflowRoleId&&typeof TEXTING_STYLE==="string"){bot.texting=true;payload.messages=[...payload.messages,{role:"system",content:TEXTING_STYLE}];}
+    const pairNames=typeof pairNamesFor==="function"?pairNamesFor(agent,meta):null;
+    if(pairNames){
+      bot.feelingsTracked=true;
+      const speaker=meta.characterName||agent.name,previous={};
+      for(const [target,v] of Object.entries(pairFeelings(conversationMessages.slice(0,-1))[speaker]||{}))previous[target]=v.level;
+      payload.messages=[...payload.messages,{role:"system",content:pairInstruction(pairNames,previous)}];
+    }
+    if(meta.rewrite&&typeof rewriteInstruction==="function"){bot.rewritten=meta.rewrite.how;payload.messages=[...payload.messages,{role:"system",content:rewriteInstruction(meta.rewrite)}];}
     // A regenerated reply keeps the instruction it was first written with; a newer one stays waiting for the next reply.
     const savedDirection=meta.workflowRoleId?null:directionFor(convId);
     const direction=savedDirection&&meta.redirect?{...savedDirection,next:meta.redirect}:savedDirection;
-    if(direction&&(direction.note||direction.next)){
+    if(direction&&(typeof hasDirection==="function"?hasDirection(direction,agent.id):direction.note||direction.next)){
       const userName=typeof isGroup==="function"&&isGroup()?curGroup()?.roleplay?.user?.name:undefined;
-      payload.messages=withDirection(payload.messages,direction,{includeNext:!meta.noSearch,actorName:meta.characterName||agent.name,userName});
+      payload.messages=withDirection(payload.messages,direction,{includeNext:!meta.noSearch,actorName:meta.characterName||agent.name,userName,actorId:agent.id});
+      if(!meta.noSearch&&direction.plan&&direction.beat<direction.plan.length){bot.planTracked=true;sentBeat=direction.beat;}
       if(!meta.noSearch&&direction.next){
         bot.directed=direction.next;bot.directedTracked=true;
         const last=payload.messages.at(-1);
@@ -2723,9 +2878,10 @@ async function streamCompletion(agent,apiMessages,meta={}){
     }
     // Enough to rebuild this reply if it finishes after the page was closed (workflows simply resume instead).
     const jobMeta=meta.workflowRoleId?{workflow:true}:{convId,at:bot.at,fields:Object.fromEntries(
-      ["agentId","agentName","agentEmoji","characterName","moodTracked","moodMature","thoughtsTracked","bondTracked","sceneTracked","memoryTracked","memoryAuditTracked","memoryForAgent","whisperTo","seenBy","sources","searchQuery","directed","directedTracked"].filter(k=>bot[k]!==undefined).map(k=>[k,bot[k]]))};
+      ["agentId","agentName","agentEmoji","characterName","moodTracked","moodMature","thoughtsTracked","bondTracked","sceneTracked","memoryTracked","memoryAuditTracked","memoryForAgent","whisperTo","seenBy","sources","searchQuery","directed","directedTracked","texting","rewritten","feelingsTracked","planTracked"].filter(k=>bot[k]!==undefined).map(k=>[k,bot[k]]))};
     if(auditPlan)jobMeta.memoryAuditPlan=auditPlan;
     if(usedNext)jobMeta.directorNext=sentDirectionNext;
+    if(bot.planTracked)jobMeta.planBeat=sentBeat;
     if(!meta.workflowRoleId&&store.notifyReplies&&globalThis.Notification?.permission==="granted")jobMeta.notify=(bot.characterName||bot.agentName||agent.name||"Your agent")+" replied";
     if(jobMeta.notify&&currentLock())jobMeta.notifyPrivate=true;
     const res=await fetchWithRetry(()=>backgroundFetch(request.url,{
@@ -2797,9 +2953,12 @@ async function streamCompletion(agent,apiMessages,meta={}){
     if(bot.directedTracked&&!bot.error)applyDirectedTag(bot);
     if(bot.thoughtsTracked&&!bot.moodTracked)bot.content=stripPartialMoodTag(bot.content);
     if(bot.bondTracked&&!bot.error)applyBondTag(bot,bondBefore);
+    if(bot.feelingsTracked&&!bot.error)applyFeelingsTag(bot,typeof pairNamesFor==="function"?pairNamesFor(agent,meta)||[]:[]);
     if(bot.sceneTracked&&!bot.error)applySceneTag(bot);
     if(bot.moodTracked&&!bot.error)applyMoodTag(bot);
     if(bot.memoryAuditTracked)applyMemoryAudit(bot,!aborted&&!bot.error&&!bot.interrupted&&!bot.truncated&&!bot.finish,auditPlan,conversationMessages.slice(0,-1),memory?.memory||[],auditSource);
+    if(bot.planTracked&&!bot.error&&typeof BEAT_DONE!=="undefined"&&BEAT_DONE.test(bot.content||"")){bot.beatReached=true;bot.content=bot.content.replace(BEAT_DONE,"");}
+    if(!bot.error&&bot.content&&typeof stripStrayTags==="function")bot.content=stripStrayTags(bot.content);
     if(!bot.content&&!bot.reasoning)bot.content="(empty response)";
     cancelStreamPaint();releaseWakeLock();
     controller=null;setSending(false);
@@ -2817,6 +2976,7 @@ async function streamCompletion(agent,apiMessages,meta={}){
   // Auto-read: new replies in the open chat are read aloud with the character's voice.
   if(store.autoSpeak&&!aborted&&!bot.error&&bot.content&&!REPLY_PLACEHOLDERS.has(bot.content)&&convId===currentId&&!meta.workflowRoleId&&!meta.noSearch&&globalThis.document?.visibilityState!=="hidden")
     try{speakMessage(bot,true);}catch(e){}
+  if(bot.beatReached&&!aborted&&!bot.error&&sentBeat>=0)advanceBeat(convId,sentBeat);
   // A one-shot direction is used up once a reply has actually been written.
   if(usedNext&&!aborted&&!bot.error&&!bot.interrupted&&!bot.truncated&&!bot.finish&&bot.content&&!REPLY_PLACEHOLDERS.has(bot.content)){
     const d=directionFor(convId);
@@ -3297,6 +3457,7 @@ function renderReplyMode(){
   box.hidden=!group||mems.length<2;
   const roleplay=group&&isRoleplayGroup(group);
   $("#moodMenu").hidden=!(roleplay&&group.moods!==false&&mems.length);
+  $("#relMenu").hidden=!(roleplay&&mems.length>1);
   if(box.hidden)return;
   const options=[["buttons","Buttons — I choose each time"],["everyone",roleplay?"Continue scene — everyone in turn":"Everyone — in turn"],
     ["auto","Auto — the right one replies"],["discuss","Discuss ×"+groupRounds(group)+" — they talk to each other"],
@@ -3775,14 +3936,18 @@ function adoptJob(job,interrupted){
   if(bot.directedTracked)applyDirectedTag(bot);
   if(bot.thoughtsTracked&&!bot.moodTracked)bot.content=stripPartialMoodTag(bot.content);
   if(bot.bondTracked)applyBondTag(bot,lastBond(list,bot.agentId));
+  if(bot.feelingsTracked)applyFeelingsTag(bot);
   if(bot.sceneTracked)applySceneTag(bot);
   if(bot.moodTracked)applyMoodTag(bot);
   if(bot.memoryAuditTracked){
     const owner=agents.find(a=>a.id===meta.convId)||groups.find(g=>g.id===meta.convId);
     applyMemoryAudit(bot,owner?.autoMemory!==false&&!bot.interrupted&&!bot.truncated&&!r.error&&!r.finish,meta.memoryAuditPlan,list,owner?.memory||[],auditSource);
   }
+  if(bot.planTracked&&typeof BEAT_DONE!=="undefined"&&BEAT_DONE.test(bot.content||"")){bot.beatReached=true;bot.content=bot.content.replace(BEAT_DONE,"");}
+  if(bot.content&&typeof stripStrayTags==="function")bot.content=stripStrayTags(bot.content);
   if(!bot.content&&!bot.reasoning)bot.content="(empty response)";
   try{store.saveConv(meta.convId,[...list,bot]);}catch(e){return false;}
+  if(bot.beatReached&&Number.isInteger(meta.planBeat))advanceBeat(meta.convId,meta.planBeat);
   if(meta.directorNext&&!bot.interrupted&&!bot.truncated&&!r.error&&!r.finish&&bot.content&&!REPLY_PLACEHOLDERS.has(bot.content)){
     const direction=directionFor(meta.convId);
     if(direction.next===meta.directorNext)saveDirection(meta.convId,{...direction,next:""});
