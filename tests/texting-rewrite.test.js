@@ -10,6 +10,7 @@ test('stray tracker lines never show and never go back to the AI',()=>{
   assert.equal(core.stripStrayTags('[beat done]\nShe signs it.'),'She signs it.');
   assert.equal(core.stripStrayTags('A [scene break] stays, and so does [1].'),'A [scene break] stays, and so does [1].');
   assert.equal(core.stripStrayTags('No tags at all.'),'No tags at all.');
+  assert.equal(core.stripStrayTags("[thoughts] He's my ex. Stay calm.\n\nMorning, Mr. Popescu."),'Morning, Mr. Popescu.');
   assert.equal(core.historyText({content:'Fine.\n[mood: calm 3]'}),'Fine.');
   const page=source();
   assert.match(page,/if\(!bot\.error&&bot\.content&&typeof stripStrayTags==="function"\)bot\.content=stripStrayTags\(bot\.content\);/);

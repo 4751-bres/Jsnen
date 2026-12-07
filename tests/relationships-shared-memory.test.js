@@ -7,6 +7,8 @@ test('characters report and keep their feelings toward each other',()=>{
   const ins=core.pairInstruction(['Cristina','Mihai'],{Cristina:62});
   assert.match(ins,/\[feelings: Cristina N; Mihai N\]/);assert.match(ins,/Before this reply: Cristina 62\./);
   assert.match(core.pairInstruction(['Cristina'],{}),/honest feelings/);
+  assert.doesNotMatch(ins,/thoughts/);
+  assert.doesNotMatch(require('node:vm').runInContext('DIRECTED_INSTRUCTION',core),/thoughts|mood/);
   assert.deepEqual({...core.parseFeelings('cristina 64; Mihai: 41/100',['Cristina','Mihai'])},{Cristina:64,Mihai:41});
   const bot={content:'[thoughts: hm]\n[feelings: Cristina 64; Mihai 41]\nShe smiles.'};
   core.applyFeelingsTag(bot,['Cristina','Mihai']);

@@ -35,9 +35,10 @@ function historyText(m){const text=m?.sources?.length?String(m.content||"").repl
 const STRAY_TAG_NAMES="mood|bond|relationship|affection|scene|inner thoughts?|thoughts?|directed|direction|director|feelings|beat done|remember|memory-update|memory-reviewed";
 const STRAY_TAG_LINE=new RegExp("^[ \\t]*\\[\\s*(?:"+STRAY_TAG_NAMES+")\\s*(?::[^\\]\\n]*)?\\][ \\t]*$","gim");
 const STRAY_TAG_END=new RegExp("\\s*\\[\\s*(?:"+STRAY_TAG_NAMES+")\\s*(?::[^\\]\\n]*)?\\]\\s*$","i");
+const STRAY_THOUGHT_LINE=/^[ \t]*\[\s*(?:inner\s+)?thoughts?\s*\][^\n]*$/gim;
 function stripStrayTags(text){
   const s=String(text??"");
-  const out=s.replace(STRAY_TAG_LINE,"").replace(STRAY_TAG_END,"");
+  const out=s.replace(STRAY_THOUGHT_LINE,"").replace(STRAY_TAG_LINE,"").replace(STRAY_TAG_END,"");
   return out===s?s:out.replace(/\n{3,}/g,"\n\n").trim();
 }
 function speakerContent(tag,text,images){return imageContent("["+tag+"]: "+((tag==="char"?cleanCharacterReply(text):text)||(images?.length?"Shared an image.":"")),images);}
@@ -1448,7 +1449,7 @@ function twistMessages(list,userName,chapter,assistantName,count=1){
 // It rides in the same final block as the direction: on its own, a "never mention the instruction" direction made
 // the model drop every hidden line, so this also restates that the others are still required.
 // Asked for at the start of the reply: lines requested at the end were often left out by the model.
-const DIRECTED_INSTRUCTION="DIRECTOR CHECK: Carry out the director's instruction inside the story. Every hidden line you were asked for earlier is still required exactly as instructed (for example [thoughts: …] first and [mood: …] last, when requested). Before the visible reply (right after the [thoughts] line if you write one), add one line in exactly this form: [directed: …] saying in under 15 words how this reply carries out the director's instruction. The app reads and hides these lines; never mention them in the story.";
+const DIRECTED_INSTRUCTION="DIRECTOR CHECK: Carry out the director's instruction inside the story. Every hidden line you were asked for earlier is still required exactly as instructed. Before the visible reply (after any other hidden lines you were asked to put first), add one line in exactly this form: [directed: …] saying in under 15 words how this reply carries out the director's instruction. The app reads and hides these lines; never mention them in the story.";
 const DIRECTED_TAG=/\[\s*direct(?:ed|ion|or)\s*:\s*([^\]]*)\]/gi;
 // While streaming: hide finished tags and one still arriving at the end ("[dir", "[directed: She").
 function stripDirectedWhileStreaming(text){
@@ -1976,7 +1977,7 @@ function rewriteInstruction(rewrite){
 // Relationships between characters in a group: each character's feelings (0–100) toward the others.
 function pairInstruction(others,previous){
   const prev=others.filter(n=>Number.isFinite(previous?.[n])).map(n=>n+" "+previous[n]);
-  return "FEELINGS TOWARD THE OTHERS: Before the visible reply (right after the [thoughts] line if you write one), add one line in exactly this form: [feelings: "+others.map(n=>n+" N").join("; ")+"], where each N from 0 to 100 is how your character now feels about that character (0 hostile, 25 wary, 50 neutral, 75 close, 100 devoted). "+
+  return "FEELINGS TOWARD THE OTHERS: Before the visible reply (after any other hidden lines you were asked to put first), add one line in exactly this form: [feelings: "+others.map(n=>n+" N").join("; ")+"], where each N from 0 to 100 is how your character now feels about that character (0 hostile, 25 wary, 50 neutral, 75 close, 100 devoted). "+
     (prev.length?"Before this reply: "+prev.join(", ")+". Move each only by what happened (usually 0–5 points; more for big moments). ":"Start from your character's honest feelings about each of them. ")+
     "Let these feelings shape how you treat them. The app reads and hides this line; never mention it in the story.";
 }
