@@ -2238,6 +2238,49 @@ $("#dirTwist").onclick=async()=>{
 };
 $("#dirMenu").onclick=openDirector;
 
+/* ---------- Banned phrases: in every chat, plus extra ones for this chat ---------- */
+function bannedListFor(){
+  let global=[];try{global=parseBanned(localStorage.getItem("ds_banned")||"");}catch(e){}
+  const owner=isWorkflow()?null:chatOwner();
+  return parseBanned([...global,...(owner?.banned||[])]);
+}
+$("#bannedMenu").onclick=()=>{
+  if(isWorkflow()){toast("Banned phrases work in agent and group chats.");return;}
+  let global="";try{global=localStorage.getItem("ds_banned")||"";}catch(e){}
+  $("#bannedGlobal").value=global;$("#bannedChat").value=(chatOwner()?.banned||[]).join("\n");
+  closeAll();openSheet("#bannedSheet");
+};
+$("#bannedSave").onclick=()=>{
+  const global=parseBanned($("#bannedGlobal").value),chat=parseBanned($("#bannedChat").value);
+  try{if(global.length)localStorage.setItem("ds_banned",global.join("\n"));else localStorage.removeItem("ds_banned");}catch(e){toast("Could not save.");return;}
+  if(!saveChatOption({banned:chat.length?chat:undefined}))return;
+  closeAll();toast(global.length+chat.length?"Banned phrases saved · "+(global.length+chat.length)+" in this chat":"No banned phrases");
+};
+
+/* ---------- Ask about the story: an out-of-character question, nothing added to the chat ---------- */
+let oocAsking=false;
+$("#oocMenu").onclick=()=>{
+  if(isWorkflow()){toast("Ask about the story works in agent and group chats.");return;}
+  closeAll();openSheet("#oocSheet");setTimeout(()=>$("#oocText").focus(),250);
+};
+$("#oocGo").onclick=async()=>{
+  const question=$("#oocText").value.trim();
+  if(!question){toast("Write your question first.");return;}
+  if(!anyProviderReady()){toast("Add your API key in Settings");return;}
+  if(oocAsking)return;oocAsking=true;$("#oocGo").disabled=true;
+  const card=document.createElement("div");card.className="ooc-item";
+  card.innerHTML='<p class="ooc-q">'+esc(question)+'</p><p class="ooc-a"><span class="typing-dots"><i></i><i></i><i></i><span>Thinking…</span></span></p>';
+  $("#oocAnswers").prepend(card);
+  try{
+    const input=continuityInput({turns:40,thoughts:true,shared:true}),d=directionFor(currentId);
+    input.direction=[d.note&&"Author's note: "+d.note,d.plan&&"Story plan: "+d.plan.map((b,i)=>(i===d.beat?"[now] ":"")+b).join(" → ")].filter(Boolean).join("\n");
+    const answer=(await quickCompletion(oocMessages(input,question),undefined,700)).trim();
+    card.querySelector(".ooc-a").innerHTML=answer?md(answer):"No answer came back. Try again.";
+    $("#oocText").value="";
+  }catch(e){card.querySelector(".ooc-a").textContent="Could not ask: "+e.message;}
+  finally{oocAsking=false;$("#oocGo").disabled=false;}
+};
+
 /* ---------- Relationships between characters (roleplay groups) ---------- */
 // The other characters this speaker should report feelings about, or null when the group does not track them.
 function pairNamesFor(agent,meta){
@@ -2302,14 +2345,18 @@ $("#rwGo").onclick=()=>runRewrite($("#rwText").value);
 
 /* ---------- Continuity check: one request compares the recent story with memory, world info and the cast ---------- */
 let continuityRunning=false;
-function continuityInput(){
+function continuityInput(options={}){
   const owner=memoryOwner(),group=isGroup()?curGroup():null,rp=group&&isRoleplayGroup(group)?group.roleplay:null;
   const cast=group?groupMembers(group).map(a=>{const c=rp?roleplayCharacter(group,a):null;return (c?.name||a.name)+": "+String(c?.description||a.prompt||"").slice(0,1500);}).join("\n\n")
     :curAgent().name+": "+String(curAgent().prompt||"").slice(0,3000);
-  const facts=[...new Set([...(owner?.memory||[]),...learnedMemoryEntries(messages,null).map(e=>e.fact)])];
+  const shared=options.shared?(owner?.memoryLinks||[]).flatMap(id=>{const other=agents.find(a=>a.id===id)||groups.find(g=>g.id===id);return other?[...(other.memory||[]),...learnedMemoryEntries(store.conv(id),null).map(e=>e.fact)].map(f=>"("+shownName(other)+") "+f):[];}):[];
+  const facts=[...new Set([...(owner?.memory||[]),...learnedMemoryEntries(messages,null).map(e=>e.fact),...shared])];
   const books=[owner?.lorebook,...(group?groupMembers(group).map(a=>a.lorebook):[])].filter(Boolean);
   const lore=books.flatMap(b=>b.entries||[]).map(e=>(e.name?e.name+": ":"")+e.content);
-  const turns=messages.filter(isContextMessage).slice(-30).map(m=>(m.role==="user"?(rp?.user?.name||"User"):(m.characterName||m.agentName||curAgent()?.name||"Character"))+": "+messageText(m.content).slice(0,900)).join("\n\n");
+  const turns=messages.filter(isContextMessage).slice(-(options.turns||30)).map(m=>{
+    const who=m.role==="user"?(rp?.user?.name||"User"):(m.characterName||m.agentName||curAgent()?.name||"Character");
+    return who+": "+messageText(m.content).slice(0,900)+(options.thoughts&&m.thoughts?"\n("+who+"'s private thoughts: "+String(m.thoughts).slice(0,400)+")":"");
+  }).join("\n\n");
   return {characters:cast,user:rp?rp.user.name+" — "+(rp.user.description||""):"",facts,lore,turns};
 }
 function addFactToMemory(fact){
@@ -2812,7 +2859,7 @@ async function streamCompletion(agent,apiMessages,meta={}){
       auditPlan=memoryAuditPlan(conversationMessages,group?agent.id:undefined,bot.memoryForAgent,memory.memory||[]);
     }
   }
-  delete bot.noSearch;delete bot.forceSearch;delete bot.opener;delete bot.continueTurn;delete bot.redirect;delete bot.autoRetry;delete bot.rewrite;if(search)bot.searching=true;if(meta.proactive)bot.proactive=true;
+  delete bot.noSearch;delete bot.forceSearch;delete bot.opener;delete bot.continueTurn;delete bot.redirect;delete bot.autoRetry;delete bot.rewrite;delete bot.bannedRetry;if(search)bot.searching=true;if(meta.proactive)bot.proactive=true;
   if(typeof thoughtsWanted==="function"&&thoughtsWanted(agent,meta))bot.thoughtsTracked=true;
   let bondBefore;
   if(typeof clockWanted==="function"&&clockWanted(meta))bot.sceneTracked=true;
@@ -2857,6 +2904,8 @@ async function streamCompletion(agent,apiMessages,meta={}){
     // Apply the scene direction last, with the author and replying character explicitly identified.
     const lengthLine=meta.workflowRoleId||typeof replyLengthLine!=="function"?"":replyLengthLine(agent);
     if(lengthLine)payload.messages=[...payload.messages,{role:"system",content:lengthLine}];
+    const bannedLine=meta.workflowRoleId||typeof bannedInstruction!=="function"?"":bannedInstruction(typeof bannedListFor==="function"?bannedListFor():[],meta.bannedRetry);
+    if(bannedLine)payload.messages=[...payload.messages,{role:"system",content:bannedLine}];
     if(agent.style==="texting"&&!meta.workflowRoleId&&typeof TEXTING_STYLE==="string"){bot.texting=true;payload.messages=[...payload.messages,{role:"system",content:TEXTING_STYLE}];}
     const pairNames=typeof pairNamesFor==="function"?pairNamesFor(agent,meta):null;
     if(pairNames){
@@ -2970,13 +3019,15 @@ async function streamCompletion(agent,apiMessages,meta={}){
     renderChat();try{store.saveConv(convId,conversationMessages);}catch(error){toast("Response received, but browser storage is full. This reply is not saved.");}renderResponders();
   }
   // A blank reply, or one where the character slipped into assistant talk, is written again once by itself.
-  const retryReason=!aborted&&!bot.error&&!bot.interrupted&&!meta.autoRetry&&!meta.workflowRoleId&&!meta.noSearch&&typeof badReplyReason==="function"?badReplyReason(bot.content):"";
-  if(retryReason&&convId===currentId&&messages===conversationMessages&&messages.at(-1)===bot){
+  const canRetry=!aborted&&!bot.error&&!bot.interrupted&&!meta.autoRetry&&!meta.workflowRoleId&&!meta.noSearch;
+  const retryReason=canRetry&&typeof badReplyReason==="function"?badReplyReason(bot.content):"";
+  const bannedUsed=canRetry&&!retryReason&&typeof bannedPhrasesIn==="function"?bannedPhrasesIn(bot.content,typeof bannedListFor==="function"?bannedListFor():[]):[];
+  if((retryReason||bannedUsed.length)&&convId===currentId&&messages===conversationMessages&&messages.at(-1)===bot){
     messages.pop();
     try{store.saveConv(convId,messages);}catch(e){}
     renderChat();
-    toast(retryReason==="blank"?"The reply came back empty. Writing it again…":"The character stepped out of the story. Writing it again…");
-    return streamCompletion(agent,apiMessages,{...meta,autoRetry:true});
+    toast(retryReason==="blank"?"The reply came back empty. Writing it again…":retryReason?"The character stepped out of the story. Writing it again…":"Used a banned phrase (“"+bannedUsed[0].replace(/\*+$/,"…")+"”). Writing it again…");
+    return streamCompletion(agent,apiMessages,{...meta,autoRetry:true,...(bannedUsed.length?{bannedRetry:bannedUsed}:{})});
   }
   // Auto-read: new replies in the open chat are read aloud with the character's voice.
   if(store.autoSpeak&&!aborted&&!bot.error&&bot.content&&!REPLY_PLACEHOLDERS.has(bot.content)&&convId===currentId&&!meta.workflowRoleId&&!meta.noSearch&&globalThis.document?.visibilityState!=="hidden")

@@ -880,3 +880,8 @@ input[type=range]{accent-color:var(--accent-fill)}
 .dir-plan-move{display:flex;gap:8px}
 .dir-plan-move .btn{min-height:32px;padding:0 10px;font-size:13px}
 .dir-plan-now[hidden]{display:none}
+/* Ask about the story */
+.ooc-answers{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.ooc-item{padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-2)}
+.ooc-q{margin:0 0 6px;font-weight:650;color:var(--text);font-size:14.5px}
+.ooc-a{margin:0;color:var(--text-2);font-size:14.5px;line-height:1.5;white-space:pre-wrap}

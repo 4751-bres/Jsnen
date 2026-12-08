@@ -32,8 +32,9 @@ test('a character can have its own words-per-reply range',()=>{
 });
 test('a bad reply is written again once, never in a loop',()=>{
   const page=source();
-  assert.match(page,/!meta\.autoRetry&&!meta\.workflowRoleId&&!meta\.noSearch&&typeof badReplyReason==="function"\?badReplyReason\(bot\.content\):""/);
-  assert.match(page,/return streamCompletion\(agent,apiMessages,\{\.\.\.meta,autoRetry:true\}\);/);
+  assert.match(page,/const canRetry=!aborted&&!bot\.error&&!bot\.interrupted&&!meta\.autoRetry&&!meta\.workflowRoleId&&!meta\.noSearch;/);
+  assert.match(page,/const retryReason=canRetry&&typeof badReplyReason==="function"\?badReplyReason\(bot\.content\):"";/);
+  assert.match(page,/return streamCompletion\(agent,apiMessages,\{\.\.\.meta,autoRetry:true,/);
   assert.match(page,/delete bot\.autoRetry;/);
 });
 test('History sent to the AI and Summarize save as soon as they change',()=>{

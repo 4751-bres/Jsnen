@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-192.png" />
 <meta name="color-scheme" content="dark light" />
 <title>DeepSeek Agents</title>
-<link rel="stylesheet" href="styles.css?v=20261208a" />
+<link rel="stylesheet" href="styles.css?v=20261208b" />
 </head>
 <body>
   <header>
@@ -419,6 +419,30 @@
     <div class="body" id="statsBody"></div>
   </section>
 
+  <!-- Banned phrases -->
+  <section class="sheet bottom" id="bannedSheet">
+    <h3><span class="grow">Banned phrases</span><button class="icon-btn" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>
+    <div class="body">
+      <div class="hint" style="margin-top:0">Words and phrases the characters must never write, one per line. End with * to catch every form: smirk* catches smirk, smirks, smirked, smirking. If a reply still uses one, it is written again once by itself.</div>
+      <label for="bannedGlobal">In every chat</label>
+      <textarea class="field" id="bannedGlobal" rows="5" placeholder="smirk*&#10;a beat passes&#10;eyes darken*&#10;breath she didn't know she was holding"></textarea>
+      <label for="bannedChat">Only in this chat</label>
+      <textarea class="field" id="bannedChat" rows="3" placeholder="e.g. darling"></textarea>
+    </div>
+    <div class="foot"><button class="btn primary" id="bannedSave" type="button">Save</button></div>
+  </section>
+
+  <!-- Ask about the story (out of character) -->
+  <section class="sheet bottom" id="oocSheet">
+    <h3><span class="grow">Ask about the story</span><button class="icon-btn" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>
+    <div class="body">
+      <div class="hint" style="margin-top:0">An out-of-character question, answered from the story, memory, world info and the characters (1 request). Nothing is added to the chat.</div>
+      <textarea class="field" id="oocText" rows="2" placeholder="e.g. Does Cristina know Ioana is Stefan's ex?"></textarea>
+      <div id="oocAnswers" class="ooc-answers"></div>
+    </div>
+    <div class="foot"><button class="btn primary" id="oocGo" type="button">Ask</button></div>
+  </section>
+
   <!-- Relationships between characters -->
   <section class="sheet bottom" id="relSheet">
     <h3><span class="grow">Relationships</span><button class="icon-btn" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>
@@ -580,6 +604,8 @@
       <button class="menu-item" id="chapterMenu" type="button" title="Name the story's turning points and jump between them"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h9M9 8h5"/></svg><span><b>Chapters</b></span></button>
       <button class="menu-item" id="memMenu" type="button" title="Facts the characters always remember; AI suggestions"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6"/></svg><span><b>Memory</b></span></button>
       <button class="menu-item" id="presenceMenu" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 20v-3a6 6 0 0 0-3-5"/></svg><span><b>Who’s here</b></span></button>
+      <button class="menu-item" id="oocMenu" type="button" title="Ask a question about the story without touching the chat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M10 9.2a2 2 0 1 1 2.7 1.9c-.5.2-.7.6-.7 1.1M12 14h0"/></svg><span><b>Ask about it</b></span></button>
+      <button class="menu-item" id="bannedMenu" type="button" title="Words and phrases the characters must never write"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg><span><b>Banned phrases</b></span></button>
       <button class="menu-item" id="relMenu" type="button" title="How the characters feel about each other" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M2.5 19a4.5 4.5 0 0 1 9 0M12.5 19a4.5 4.5 0 0 1 9 0M10 8h4"/></svg><span><b>Relationships</b></span></button>
       <button class="menu-item" id="continuityMenu" type="button" title="Compare the recent story with memory, world info and the characters"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span><b>Continuity</b></span></button>
       <button class="menu-item" id="worldMenu" type="button" title="Places, people and lore sent when they come up"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z"/><path d="M7 8h2M7 11h2M15 8h2M15 11h2"/></svg><span><b>World info</b></span></button>
@@ -830,7 +856,7 @@
     </div>
   </section>
 
-<script src="core.js?v=20261208a"></script>
-<script src="app.js?v=20261208a"></script>
+<script src="core.js?v=20261208b"></script>
+<script src="app.js?v=20261208b"></script>
 </body>
 </html>

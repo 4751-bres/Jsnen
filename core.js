@@ -2048,3 +2048,37 @@ function toggleNoteLine(note,line){
   return (lines.includes(t)?lines.filter(l=>l!==t):[...lines,t]).join("\n");
 }
 /* director-presets-core:end */
+/* banned-core:start */
+// Banned phrases: words the user never wants in a reply. One per line (or comma separated); a trailing *
+// catches every form ("smirk*" = smirk, smirks, smirked, smirking).
+function parseBanned(text){
+  const list=Array.isArray(text)?text:String(text||"").split(/[\n,]/);
+  return [...new Set(list.map(s=>String(s).trim()).filter(Boolean).map(s=>s.slice(0,80)))].slice(0,80);
+}
+function bannedRegex(phrase){
+  const wild=/\*$/.test(phrase),base=String(phrase).replace(/\*+$/,"").trim().toLowerCase().replace(/[’`]/g,"'");
+  if(!base)return null;
+  const body=base.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"\\s+");
+  return new RegExp("(?<![\\p{L}\\p{N}])"+body+(wild?"[\\p{L}\\p{N}'-]*":"(?![\\p{L}\\p{N}])"),"iu");
+}
+function bannedPhrasesIn(text,list){
+  const t=String(text||"").replace(/[’`]/g,"'");
+  return (list||[]).filter(p=>{const r=bannedRegex(p);return !!r&&r.test(t);});
+}
+function bannedInstruction(list,used){
+  if(!list?.length)return "";
+  const show=p=>"\""+String(p).replace(/\*+$/,"…")+"\"";
+  return "BANNED PHRASES (set by the user): never write any of these words or phrases, or close variants of them: "+list.map(show).join(", ")+". Find a fresher way to say it."+
+    (used?.length?" Your previous attempt used "+used.map(show).join(", ")+", so it was thrown away: write the reply again without them.":"");
+}
+/* banned-core:end */
+/* ooc-core:start */
+// Ask about the story: an out-of-character question answered from the same material the characters use.
+function oocMessages(input,question){
+  const {characters="",user="",facts=[],lore=[],turns="",direction=""}=input||{};
+  return [{role:"system",content:"You answer the author's out-of-character questions about their ongoing interactive story. Use only the material below: the characters, the user's character, established facts, world info, the author's directions and the recent story (text marked as private thoughts is known only to that character). Say plainly when something has not been established yet, and keep track of what each character does and does not know. Answer directly and briefly (under 150 words) unless asked for more. Do not continue the story or write as a character unless asked."},
+    {role:"user",content:[characters&&"CHARACTERS:\n"+characters,user&&"THE USER'S CHARACTER:\n"+user,
+      facts.length&&"ESTABLISHED FACTS:\n"+facts.map(f=>"- "+f).join("\n"),lore.length&&"WORLD INFO:\n"+lore.map(l=>"- "+l).join("\n"),
+      direction&&"AUTHOR'S DIRECTIONS:\n"+direction,"RECENT STORY:\n"+(turns||"(nothing yet)"),"QUESTION:\n"+String(question||"").trim()].filter(Boolean).join("\n\n")}];
+}
+/* ooc-core:end */
