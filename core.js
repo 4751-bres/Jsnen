@@ -2051,6 +2051,16 @@ function toggleNoteLine(note,line){
 /* banned-core:start */
 // Banned phrases: words the user never wants in a reply. One per line (or comma separated); a trailing *
 // catches every form ("smirk*" = smirk, smirks, smirked, smirking).
+// Stock phrases AI roleplay writing leans on. Used for every chat until the user saves their own list
+// (an emptied list stays empty). Kept to phrases that are almost never wanted, since each hit costs a rewrite.
+const DEFAULT_BANNED=[
+  "smirk*","a shiver","shiver* down","breath she didn't know","breath he didn't know","breath I didn't know",
+  "barely above a whisper","eyes darken*","a mix of","ministration*","can't help but","maybe, just maybe",
+  "air thick with","air was thick","air is thick","jolt of electricity","a testament to","tapestry","ozone",
+  "a beat passes","felt like an eternity","feels like an eternity","knuckles turn* white","something shift*",
+  "glint*","a low growl","lower lip","wolfish","purr*","husky","orbs","musky","despite herself","despite himself",
+  "voice dripping","skip* a beat","lips curl*","an eyebrow","eyes sparkl*","sends shivers"
+];
 function parseBanned(text){
   const list=Array.isArray(text)?text:String(text||"").split(/[\n,]/);
   return [...new Set(list.map(s=>String(s).trim()).filter(Boolean).map(s=>s.slice(0,80)))].slice(0,80);

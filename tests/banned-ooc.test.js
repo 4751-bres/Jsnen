@@ -34,3 +34,16 @@ test('Ask about the story: material, question, and nothing added to the chat',()
   assert.match(page,/quickCompletion\(oocMessages\(input,question\),undefined,700\)/);
   assert.match(page,/continuityInput\(\{turns:40,thoughts:true,shared:true\}\)/);
 });
+
+test('a default list applies to every chat until the user saves their own',()=>{
+  const vm=require('node:vm'),list=vm.runInContext('DEFAULT_BANNED',core);
+  assert.ok(list.length>=30);
+  assert.deepEqual([...core.parseBanned(list)],[...list]);
+  for(const p of list)assert.ok(core.bannedRegex(p),p);
+  assert.deepEqual([...core.bannedPhrasesIn('She smirks, a shiver running down her spine.',list)],['smirk*','a shiver']);
+  assert.deepEqual([...core.bannedPhrasesIn('He manages the team well and keeps the office tidy.',list)],[]);
+  const page=source();
+  assert.match(page,/return saved===null\?\[\.\.\.DEFAULT_BANNED\]:parseBanned\(saved\);/);
+  assert.match(page,/localStorage\.setItem\("ds_banned",global\.join\("\\n"\)\);/);
+  assert.match(page,/id="bannedDefaults"/);
+});

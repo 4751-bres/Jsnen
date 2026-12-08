@@ -2239,20 +2239,29 @@ $("#dirTwist").onclick=async()=>{
 $("#dirMenu").onclick=openDirector;
 
 /* ---------- Banned phrases: in every chat, plus extra ones for this chat ---------- */
+// The list for every chat: the default list until the user saves their own (an emptied list stays empty).
+function globalBanned(){
+  try{const saved=localStorage.getItem("ds_banned");return saved===null?[...DEFAULT_BANNED]:parseBanned(saved);}catch(e){return [...DEFAULT_BANNED];}
+}
 function bannedListFor(){
-  let global=[];try{global=parseBanned(localStorage.getItem("ds_banned")||"");}catch(e){}
+  const global=globalBanned();
   const owner=isWorkflow()?null:chatOwner();
   return parseBanned([...global,...(owner?.banned||[])]);
 }
 $("#bannedMenu").onclick=()=>{
   if(isWorkflow()){toast("Banned phrases work in agent and group chats.");return;}
-  let global="";try{global=localStorage.getItem("ds_banned")||"";}catch(e){}
-  $("#bannedGlobal").value=global;$("#bannedChat").value=(chatOwner()?.banned||[]).join("\n");
+  $("#bannedGlobal").value=globalBanned().join("\n");$("#bannedChat").value=(chatOwner()?.banned||[]).join("\n");
   closeAll();openSheet("#bannedSheet");
+};
+// Brings back any default phrase that is missing, keeping the user's own.
+$("#bannedDefaults").onclick=()=>{
+  const now=parseBanned($("#bannedGlobal").value),missing=DEFAULT_BANNED.filter(p=>!now.some(q=>q.toLowerCase()===p.toLowerCase()));
+  $("#bannedGlobal").value=[...now,...missing].join("\n");
+  toast(missing.length?missing.length+" default phrases added · tap Save":"All default phrases are already in the list");
 };
 $("#bannedSave").onclick=()=>{
   const global=parseBanned($("#bannedGlobal").value),chat=parseBanned($("#bannedChat").value);
-  try{if(global.length)localStorage.setItem("ds_banned",global.join("\n"));else localStorage.removeItem("ds_banned");}catch(e){toast("Could not save.");return;}
+  try{localStorage.setItem("ds_banned",global.join("\n"));}catch(e){toast("Could not save.");return;}
   if(!saveChatOption({banned:chat.length?chat:undefined}))return;
   closeAll();toast(global.length+chat.length?"Banned phrases saved · "+(global.length+chat.length)+" in this chat":"No banned phrases");
 };

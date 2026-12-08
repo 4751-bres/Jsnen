@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-192.png" />
 <meta name="color-scheme" content="dark light" />
 <title>DeepSeek Agents</title>
-<link rel="stylesheet" href="styles.css?v=20261208b" />
+<link rel="stylesheet" href="styles.css?v=20261208c" />
 </head>
 <body>
   <header>
@@ -425,7 +425,9 @@
     <div class="body">
       <div class="hint" style="margin-top:0">Words and phrases the characters must never write, one per line. End with * to catch every form: smirk* catches smirk, smirks, smirked, smirking. If a reply still uses one, it is written again once by itself.</div>
       <label for="bannedGlobal">In every chat</label>
-      <textarea class="field" id="bannedGlobal" rows="5" placeholder="smirk*&#10;a beat passes&#10;eyes darken*&#10;breath she didn't know she was holding"></textarea>
+      <div class="hint">Starts with a list of stock phrases AI writing overuses. Remove any you don't mind.</div>
+      <textarea class="field" id="bannedGlobal" rows="8" placeholder="smirk*&#10;a beat passes&#10;eyes darken*&#10;breath she didn't know she was holding"></textarea>
+      <button class="btn ghost" id="bannedDefaults" type="button" style="margin-top:6px">Add the default list back</button>
       <label for="bannedChat">Only in this chat</label>
       <textarea class="field" id="bannedChat" rows="3" placeholder="e.g. darling"></textarea>
     </div>
@@ -856,7 +858,7 @@
     </div>
   </section>
 
-<script src="core.js?v=20261208b"></script>
-<script src="app.js?v=20261208b"></script>
+<script src="core.js?v=20261208c"></script>
+<script src="app.js?v=20261208c"></script>
 </body>
 </html>
