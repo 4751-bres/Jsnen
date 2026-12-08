@@ -122,7 +122,8 @@ All are in `README.md` (top of Features). Code names to search for:
 
 Nothing is required. Open ideas, none started:
 
-1. **Voice call mode:** talk hands-free while the character answers aloud. Offered, not chosen yet.
-2. **Longer term, if phones get slow with image-heavy chats:** store photos and chat backgrounds as separate IndexedDB records loaded when needed, instead of base64 inside the conversation JSON that is all loaded at start-up.
-3. **Declined by the owner, so don't build them:** "While you were away" group scenes, 3 drafts at once, choosing who a Director instruction is for, a DeepSeek search option next to Exa, and anything mood-related.
-4. **Possible separate project:** notes on an AI social-network game called Status are in `dzb/status-app-notes.md` on the owner's PC. It isn't started, so wait for them to ask.
+1. **Wanted next (owner, 2026-12-08):** a **banned phrases** list (the owner called it "massive": a short box, global plus per chat, for phrases never to write; ideally the app also spots a banned phrase in a reply and tells the AI to avoid it next time), and **Ask OOC** (a one-off question about the story, answered with the same memory, world info and shared memory the characters see, without touching the transcript).
+2. **Voice call mode:** talk hands-free while the character answers aloud. Offered, not chosen yet.
+3. **Longer term, if phones get slow with image-heavy chats:** store photos and chat backgrounds as separate IndexedDB records loaded when needed, instead of base64 inside the conversation JSON that is all loaded at start-up.
+4. **Declined by the owner, so don't build them:** "While you were away" group scenes, 3 drafts at once, choosing who a Director instruction is for, a DeepSeek search option next to Exa, anything mood-related, a scene card for place and outfits, a "what the AI sees" prompt preview, a sync preview, and cost or cache stats.
+5. **Possible separate project:** notes on an AI social-network game called Status are in `dzb/status-app-notes.md` on the owner's PC. It isn't started, so wait for them to ask.
