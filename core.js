@@ -695,7 +695,7 @@ function pickInitiator(list,memberIds){
 // and end-to-end encryption with a sync password. Per-device settings (looks, phone, lock, keys) never travel.
 const SYNC_FILE="deepseek-agents-sync.json";
 function isSyncKey(key){
-  return /^ds_(agents|groups|workflows|personas|pins|model|base|ctx_limit|ctx_summary|provider_list|bg__all)$/.test(key)||
+  return /^ds_(agents|groups|workflows|personas|pins|model|base|ctx_limit|ctx_summary|provider_list|bg__all|banned)$/.test(key)||
     /^ds_(conv|run|sum|bg|dir|chap|rev)_.+$/.test(key);
 }
 function lastActivity(raw){
@@ -2062,8 +2062,17 @@ const DEFAULT_BANNED=[
   "voice dripping","skip* a beat","lips curl*","an eyebrow","eyes sparkl*","sends shivers"
 ];
 function parseBanned(text){
-  const list=Array.isArray(text)?text:String(text||"").split(/[\n,]/);
-  return [...new Set(list.map(s=>String(s).trim()).filter(Boolean).map(s=>s.slice(0,80)))].slice(0,80);
+  const list=Array.isArray(text)?text:String(text||"").split(/\r?\n/);
+  return [...new Set(list.map(s=>String(s).trim().replace(/[\s,;]+$/,"")).filter(Boolean).map(s=>s.slice(0,80)))].slice(0,80);
+}
+// A list saved before commas stayed inside phrases had "maybe, just maybe" split into "maybe" + "just maybe",
+// which banned the word "maybe" everywhere; put the pair back together.
+function repairBanned(list){
+  const low=(list||[]).map(s=>String(s).toLowerCase());
+  if(!low.includes("maybe")||!low.includes("just maybe"))return list||[];
+  const out=[];
+  for(const s of list){const l=String(s).toLowerCase();if(l==="maybe")out.push("maybe, just maybe");else if(l!=="just maybe")out.push(s);}
+  return out;
 }
 function bannedRegex(phrase){
   const wild=/\*$/.test(phrase),base=String(phrase).replace(/\*+$/,"").trim().toLowerCase().replace(/[’`]/g,"'");

@@ -2241,7 +2241,7 @@ $("#dirMenu").onclick=openDirector;
 /* ---------- Banned phrases: in every chat, plus extra ones for this chat ---------- */
 // The list for every chat: the default list until the user saves their own (an emptied list stays empty).
 function globalBanned(){
-  try{const saved=localStorage.getItem("ds_banned");return saved===null?[...DEFAULT_BANNED]:parseBanned(saved);}catch(e){return [...DEFAULT_BANNED];}
+  try{const saved=localStorage.getItem("ds_banned");return saved===null?[...DEFAULT_BANNED]:repairBanned(parseBanned(saved));}catch(e){return [...DEFAULT_BANNED];}
 }
 function bannedListFor(){
   const global=globalBanned();
@@ -2267,9 +2267,10 @@ $("#bannedSave").onclick=()=>{
 };
 
 /* ---------- Ask about the story: an out-of-character question, nothing added to the chat ---------- */
-let oocAsking=false;
+let oocAsking=false,oocChat="";
 $("#oocMenu").onclick=()=>{
   if(isWorkflow()){toast("Ask about the story works in agent and group chats.");return;}
+  const chat=currentKind+":"+currentId;if(oocChat!==chat){$("#oocAnswers").innerHTML="";oocChat=chat;}
   closeAll();openSheet("#oocSheet");setTimeout(()=>$("#oocText").focus(),250);
 };
 $("#oocGo").onclick=async()=>{
@@ -2278,11 +2279,12 @@ $("#oocGo").onclick=async()=>{
   if(!anyProviderReady()){toast("Add your API key in Settings");return;}
   if(oocAsking)return;oocAsking=true;$("#oocGo").disabled=true;
   const card=document.createElement("div");card.className="ooc-item";
-  card.innerHTML='<p class="ooc-q">'+esc(question)+'</p><p class="ooc-a"><span class="typing-dots"><i></i><i></i><i></i><span>Thinking…</span></span></p>';
+  card.innerHTML='<p class="ooc-q">'+esc(question)+'</p><div class="ooc-a"><span class="typing-dots"><i></i><i></i><i></i><span>Thinking…</span></span></div>';
   $("#oocAnswers").prepend(card);
   try{
     const input=continuityInput({turns:40,thoughts:true,shared:true}),d=directionFor(currentId);
-    input.direction=[d.note&&"Author's note: "+d.note,d.plan&&"Story plan: "+d.plan.map((b,i)=>(i===d.beat?"[now] ":"")+b).join(" → ")].filter(Boolean).join("\n");
+    const charNotes=Object.entries(d.chars||{}).map(([id,text])=>{const a=agentById(id);return a?"Note for "+(isGroup()?memberLabel(curGroup(),a):a.name)+" only: "+text:"";});
+    input.direction=[d.note&&"Author's note: "+d.note,...charNotes,d.plan&&"Story plan: "+d.plan.map((b,i)=>(i===d.beat?"[now] ":"")+b).join(" → ")].filter(Boolean).join("\n");
     const answer=(await quickCompletion(oocMessages(input,question),undefined,700)).trim();
     card.querySelector(".ooc-a").innerHTML=answer?md(answer):"No answer came back. Try again.";
     $("#oocText").value="";
@@ -2362,9 +2364,15 @@ function continuityInput(options={}){
   const facts=[...new Set([...(owner?.memory||[]),...learnedMemoryEntries(messages,null).map(e=>e.fact),...shared])];
   const books=[owner?.lorebook,...(group?groupMembers(group).map(a=>a.lorebook):[])].filter(Boolean);
   const lore=books.flatMap(b=>b.entries||[]).map(e=>(e.name?e.name+": ":"")+e.content);
+  const nameOf=id=>{const a=agentById(id);return a?(group?memberLabel(group,a):a.name):"";};
+  const members=group?groupMembers(group).map(a=>a.id):[];
   const turns=messages.filter(isContextMessage).slice(-(options.turns||30)).map(m=>{
     const who=m.role==="user"?(rp?.user?.name||"User"):(m.characterName||m.agentName||curAgent()?.name||"Character");
-    return who+": "+messageText(m.content).slice(0,900)+(options.thoughts&&m.thoughts?"\n("+who+"'s private thoughts: "+String(m.thoughts).slice(0,400)+")":"");
+    // Who could know this line: a whisper is between two people; a scene line only reached those present.
+    const missing=group&&!m.whisperTo&&Array.isArray(m.seenBy)?members.filter(id=>!m.seenBy.includes(id)):[];
+    const note=m.whisperTo?" (whispered privately; only "+(m.role==="user"?nameOf(m.whisperTo):(rp?.user?.name||"the user"))+" heard it)"
+      :missing.length?" (witnessed only by: "+(m.seenBy.map(nameOf).filter(Boolean).join(", ")||"nobody else")+")":"";
+    return who+note+": "+messageText(m.content).slice(0,900)+(options.thoughts&&m.thoughts?"\n("+who+"'s private thoughts: "+String(m.thoughts).slice(0,400)+")":"");
   }).join("\n\n");
   return {characters:cast,user:rp?rp.user.name+" — "+(rp.user.description||""):"",facts,lore,turns};
 }
