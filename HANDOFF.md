@@ -1,21 +1,24 @@
 # DeepSeek Agents: project handoff
 
-Read this first, then continue the work. It describes the project as of 2026-11-05.
+Read this first, then continue the work. It describes the project as of 2026-12-08.
 
 ## Current state
 
 - **What it is:** a personal, phone-first PWA for chatting with custom AI agents, roleplay group chats and multi-agent workflows. The owner is the only user and mostly uses it for long roleplay stories on their phone.
 - **Repo and branch:** `4751-bres/Jsnen`, branch `claude/deepseek-api-agents-pjh5x7`. Work directly on this branch.
 - **Live site:** https://4751-bres.github.io/Jsnen/. GitHub Pages serves the branch root, about a minute after a push.
-- **Last code commit:** `87b6e9a`. Live asset version: `?v=20261023b`.
-- **Tests:** 256 of 256 pass (`node --test tests/*.test.js`).
+- **Live asset version:** `?v=20261208a`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
+- **Tests:** 326 of 326 pass (`node --test tests/*.test.js`, about 4 seconds).
 - **Open bugs:** none reported. Nothing is half-finished.
 
 ## How to work with the owner
 
 - Commit, push and ship without asking first. Only ask about real product decisions.
 - Keep replies short and in plain language. The owner often dictates, so read messages for intent.
-- Fix what is reported, then say plainly what changed and how you checked it.
+- **Work where they can watch:** open the app in the preview pane and keep that tab in front while changing things, so the owner can follow.
+- Fix what is reported, then say plainly what changed and how you checked it. Before reporting a layout bug, reproduce the real state. For example, keyboard-up needs the text box focused (`body.typing`); shrinking the window alone isn't enough.
+- **Don't impose organization.** The owner wants to arrange things themselves: Settings stays one list. Offer customization (a setting, a range, a choice) rather than fixed structure.
+- The owner doesn't use moods. Don't spend effort on mood features.
 - The owner enters API keys and tokens themselves. Never type them in.
 - If a fix for one phone would change another, scope it to that phone's profile. An earlier Honor fix broke the Samsung layout and had to be reverted.
 
@@ -27,11 +30,11 @@ Vanilla JS with no build step and no dependencies.
 |---|---|
 | `index.html` | Markup. All panels are `<section class="sheet bottom">`. Loads the assets with `?v=` |
 | `styles.css` | Styles |
-| `core.js` | Pure logic in `/* name:start */ ... /* name:end */` blocks. Loaded before `app.js` |
+| `core.js` | Pure logic in `/* name:start */ ... /* name:end */` blocks. Loaded before `app.js`, and also by `sw.js` |
 | `app.js` | UI and streaming, in `/* ---------- Section ---------- */` sections |
-| `sw.js` | Network-first offline shell (cache `ds-agents-shell-v6`), background reply jobs, share target, notifications |
+| `sw.js` | Network-first offline shell, background reply jobs, encrypted backup upload, share target, notifications. It imports `core.js` itself |
 | `manifest.json` | PWA manifest, icons, shortcuts, share target |
-| `tests/` | `node:test` files. `tests/source.js` gives `loadCore()` (new tests) and `source()` (old tests slice the reassembled page) |
+| `tests/` | `node:test` files. `tests/source.js` gives `loadCore()` (new tests), `source()` (old tests slice the reassembled page) and `read()` |
 | `docs/` | Older design brief and specs |
 
 ## Shipping checklist
@@ -40,7 +43,7 @@ Vanilla JS with no build step and no dependencies.
 2. Run `node --test tests/*.test.js`.
 3. Load the app and **check the browser console**. Unit tests only parse `app.js`, so they miss start-up crashes such as using a `const` before it is defined.
 4. Check phone layouts at 384×832, and at about 384×400 for keyboard-up.
-5. Bump `?v=YYYYMMDDx` on all three assets in `index.html` for any UI change. Otherwise phones can mix a new page with a cached script.
+5. Bump `?v=YYYYMMDDx` on all three assets in `index.html` **and** in `sw.js`'s `importScripts("core.js?v=…")` for any change. `tests/sw-parity-escape.test.js` fails if they differ. Otherwise phones mix a new page with a cached script, and background replies run old code.
 6. Commit with the same author as recent commits (`git log -1 --format='%an <%ae>'`). The repo's local git config says `Codex`, which is out of date, so pass `-c user.name=... -c user.email=...`.
 7. Push, then confirm with `git ls-remote origin claude/deepseek-api-agents-pjh5x7`. On the owner's PC, Git Credential Manager prints a crash stack trace even when the push works, and one push has also failed without any visible error.
 8. Wait for the live page to serve the new `?v=`, reload it, and check the console there too.
@@ -50,8 +53,8 @@ Vanilla JS with no build step and no dependencies.
 - Test on the live site with the real DeepSeek API, not mocks. The owner's keys are stored in the browser for that site.
 - Reload first, because changes don't appear until you do.
 - Use at most 3 messages per test unless the owner allows more.
-- Test on the owner's browser or a device they've set up. A clean environment has no keys, so say what you couldn't test.
-- A local-only mock SSE server (`.design/mock-api.js`, port 8090) and a preview config (`dzb/.claude/launch.json`, entries `oks` on 8080 and `mock-api`) exist on the owner's PC. `.design/` is excluded from git, so a fresh clone doesn't have them.
+- **The PC browser holds only test data.** The owner's real chats are on their phone, so create test agents and groups freely there and don't clean them up.
+- The preview config is in `dzb/.claude/launch.json`: `oks` serves `Oks/` on port 8080 (the port is hard-coded in its arguments, so if 8080 is taken, the preview opens blank on another port; use http://localhost:8080 directly), and `mock-api` runs a mock SSE server on port 8090. The mock lives in `.design/mock-api.js`; `.design/` is excluded from git and also holds the patch scripts.
 
 ## Devices
 
@@ -59,7 +62,7 @@ Vanilla JS with no build step and no dependencies.
 |---|---|---|
 | Samsung Galaxy S25+ (about 384×832 CSS px) | Samsung Internet beta, Samsung Keyboard (tall, with a toolbar) | Main phone. Wants the message box as wide as possible |
 | Honor Magic 8 Lite | Samsung Internet beta, Gboard | Its keyboard resize mode is unreliable |
-| Laptop | Samsung Internet | |
+| Laptop | Samsung Internet | Escape closes panels |
 
 **Settings → Phone** (`auto`, `samsung`, `honor`, `other`) picks the layout mode. Honor and Other add `:root.dev-safe` and use a different viewport meta (`applyDeviceProfile` in `app.js`). Automatic and Samsung keep the original behaviour.
 
@@ -67,45 +70,59 @@ Vanilla JS with no build step and no dependencies.
 
 - **Settings** live in `localStorage` with the prefix `ds_`.
 - **Chats, runs and summaries** live in IndexedDB `ds-agents`, mirrored in `store.records`. Use `store.raw`, `setRaw` and `removeRaw`. `isBigKey` matches `ds_(conv|run|sum|bg)_`.
-- **Secrets** (`SECRET_KEYS`) are left out of backups.
+- **Director state** per chat is in `ds_dir_<id>`: `next`, `note`, and only when set, `plan` + `beat` and `chars`. Your own presets are in `ds_dir_presets`.
+- **Secrets** (`SECRET_KEYS`) are left out of backups and sync.
 - **One-time migrations** are guarded by version keys such as `ds_effort_levels_v1`. Follow that pattern when stored data has to change.
+- **Per version:** `variantText()` lists the fields each reply version keeps (thoughts, directed, rewritten, feelings…). Add new per-reply fields there.
 
 ## How replies work
 
-- `streamCompletion(agent, apiMessages, meta)` in `app.js` does the streaming. `meta` flags include `noSearch`, `forceSearch`, `workflowRoleId`, `proactive`, `whisperTo`, `opener`, and `thoughtsTracked`, `bondTracked`, `sceneTracked`, `moodTracked`.
-- **Hidden tags:** the model appends `[thoughts: …]`, `[bond: N]`, `[scene: …]` and `[mood: X N]`. Partial tags are stripped during streaming. The `apply*Tag` functions run when the reply ends and again in `adoptJob`, which recovers replies finished in the background.
-- **Group context:** `buildGroupApiMessages` uses `visibleTo(m, agentId)` so whispers stay private. The auto speaker picker now filters whispers too.
+- `streamCompletion(agent, apiMessages, meta)` in `app.js` does the streaming. `meta` flags include `noSearch` (continue a cut-off reply), `forceSearch`, `workflowRoleId`, `proactive`, `whisperTo`, `opener`, `continueTurn`, `redirect` (a regenerated directed reply), `rewrite`, and `autoRetry`.
+- **Extra instructions** are added as system messages near the end, in this order: thoughts, clock, relationship, chapter, memory review, runtime context, words per reply, texting style, feelings toward the others, rewrite, then the Director block last. The model weighs the last block most.
+- **Hidden lines:**
+  - At the **start** of a reply: `[thoughts: …]`, `[directed: …]`, `[feelings: Name N; …]` and `[beat done]`.
+  - At the **end**: `[mood: X N]`, `[bond: N]`, `[scene: …]`, `[remember: …]`.
+  - Each has a strip-while-streaming function and an `apply…Tag`. Those run when the reply ends and again in `adoptJob`, which recovers replies finished in the background.
+  - Then `stripStrayTags` removes any tracker line nobody asked for. It also runs on old messages when they're displayed, in `historyText` (what's sent back to the AI), and in `sw.js` notification previews.
+- **Automatic retry:** `badReplyReason` catches blank replies and assistant-style breaks ("As an AI…", "I can't continue this roleplay"); the reply is written again once.
+- **Group context:** `buildGroupApiMessages` uses `visibleTo(m, agentId)` so whispers stay private. Who's here (presence) also limits what each character witnessed.
 - **Providers:** `provider-core` supports DeepSeek plus any OpenAI-compatible API, chosen per agent. DeepSeek agents use `deepseek-flash`.
 - **Web search:** Exa. The direct API is blocked by CORS on github.io, so the app falls back to `mcp.exa.ai/mcp` and remembers the working route in `ds_exa_mcp`. The MCP tool requires an `objective` field.
-- **Sync:** PBKDF2 and AES-GCM, gzipped, stored in a private GitHub Gist. The newer copy of each chat wins.
+- **Sync:** PBKDF2 and AES-GCM, gzipped, stored in a private GitHub Gist, with automatic backup when the app is left. The newer copy of each chat wins.
 
-## Features to know about
+## Features added since November
 
-Most features are described in `README.md`. These are the newest, and the README doesn't cover the first two yet:
+All are in `README.md` (top of Features). Code names to search for:
 
-- **Paste a setup** (`setup-core`, sheet `#setupSheet`). Library → Paste a setup, or the clipboard icon under Single agents. One JSON block creates characters, a group or one-on-one chats, a persona, story memory and world info, with no API call. `looseSetupJson` repairs phone copy damage: non-breaking spaces, curly quotes, dropped `\"` backslashes, trailing commas. `tests/paste-setup.test.js` shows the format.
-- **Who replies** (`reply-mode-core`, `group.replyMode`). Set per group in the ⋯ menu: buttons, everyone, auto, discuss or `agent:<id>`. Any choice except buttons hides the bottom bar. Sending replies automatically, and sending an empty box lets the characters carry on.
-- **First message** from an agent (`opener-core`): an AI-written or fixed greeting in a new chat.
-- **Characters message first, and whisper** (`initiative-core`, `#whisperBar`).
-- **"Previously…" recap, Find in chat, message queue during streaming, story clock, chapters, bookmarks, branching, stats, app lock, sync.** Each has its own section in `app.js`.
+- **Memory:** automatic learned memory every six replies and a review every 24 (`LEARN_MEMORY_INSTRUCTION`, memory audit). Each character keeps its own last three private thoughts (`privateThoughtsBlock`). Old-message recall searches older text when history is limited. Memory can be shared with other chats both ways (`memoryLinks`, `sharedMemoryBlock`, Memory sheet → Share memory).
+- **Scenes:** Who's here (presence and witnessed messages), a per-chat Real-time clock, repetition checks, and Copy to group.
+- **Director:**
+  - Next reply only, with the 🎬 Directed chip (`directed` / `directedHow`); regenerating reuses the direction.
+  - Author's note with presets that light up and toggle off, plus your own saved or hidden presets.
+  - Surprise me with 3 twists, a story plan with beats (`plan`, `beat`, `advanceBeat`), and notes per character (`chars`).
+- **Replies:** Words per reply range per agent (`lenMin` / `lenMax`, `replyLengthLine`), Texting style (`agent.style`, bubbles via `textingParts`), Rewrite with an instruction (`regenerateMessage(m, {rewrite})`), and automatic retry.
+- **Groups:** Who replies (`group.replyMode`), and relationships between characters (`group.pairBonds`, Relationships sheet).
+- **Agents:** Short name for the top bar and lists (`shortName`, `shownName`) and Full name told to the AI (`fullName`).
+- **Other:** Continuity check (⋯ → Continuity, one request), Paste a setup (`setup-core`; the format guide for other AIs is `dzb/setup-prompt-copy-ready.txt` on the owner's PC), History settings that save instantly, and Escape to close panels.
 
 ## Pitfalls that have already caused bugs
 
+- **Lines at the end of a reply are unreliable.** DeepSeek often skips a hidden line requested at the end, even when its reasoning plans it. Ask for new hidden lines before the visible reply.
+- **Don't name other hidden lines in an instruction.** "Right after the [thoughts] line" made the model write a thoughts line in a chat without thoughts. Say "after any other hidden lines you were asked to put first".
+- **"Never mention this instruction" can make the model drop every hidden line.** The Director block now restates that the other hidden lines are still required.
+- **Test harnesses run slices of `app.js` with hand-made contexts.** When you call a new helper from `streamCompletion` or the editors, guard it with `typeof fn==="function"`, or add it to the harness (see `tests/director.test.js`, `tests/agent-selection.test.js`).
 - **Reproduce before guessing at device quirks.** The "Honor layout bugs" (italic text, shrunken header, zoomed-out page) were a `.typing` style colliding with `body.typing`, not the phone. The indicator is now `.typing-dots`. Check for class-name collisions.
 - **No `backdrop-filter`, and avoid `will-change` on repeated elements.** Per-bubble blur plus always-rendered sheets ran phones out of graphics memory (flicker, black areas). Closed `.sheet.bottom`, `.drawer` and `.scrim` become `visibility:hidden` after sliding out, so new panels should be `.sheet.bottom`.
-- **Files use CRLF.** Write multi-line patches as a Python script (open with `newline=""`) created with a file-writing tool. Never put code containing backslashes in a bash heredoc: `\\b` and `\\n` turn into raw control characters. `tests/no-control-chars.test.js` catches leftovers.
+- **Files use CRLF.** Write multi-line patches as a Python script (open with `newline=""`) created with a file-writing tool. Never put code containing backslashes in a bash heredoc: `\\b` and `\\n` turn into raw control characters. `tests/no-control-chars.test.js` catches leftovers. `sed -i` turns files into LF; normalize afterwards.
 - **Moving code between `core.js` and `app.js`** can break old tests that slice the page source.
 - **The service worker routes chat fetches,** so mocking `window.fetch` in the page won't intercept them. Inspect the built messages or use a mock provider. Clear the service worker and caches when checking changes locally.
 - **Phone Link can't paste text into the phone.** It pastes the phone's old clipboard. If you drive the phone through it, send single key presses and swipe instead of using the mouse wheel.
 
 ## What to do next
 
-Nothing is required. These are open, in the order I'd do them:
+Nothing is required. Open ideas, none started:
 
-1. **Check on real phones:** Who replies has only been tested locally against the mock server, and the 2026-10-23 keyboard scroll fix (`87b6e9a`) has no owner confirmation on record. Run a short live test or ask the owner.
-2. **Update `README.md`** with Paste a setup and Who replies.
-3. **Offered, no answer yet:**
-   - A texting chat style option.
-   - Showing names instead of `[user]` and `[char]` labels.
-4. **Probably not wanted:** a DeepSeek search option next to Exa (`POST api.deepseek.com/v1/tools/search`, allowed from github.io). The owner is happy with Exa, so don't build it unless asked.
-5. **Possible separate project:** the owner's notes on an AI social-network game called Status are in `dzb/status-app-notes.md` on their PC. They mentioned reverse engineering it later. It isn't started, so wait for them to ask.
+1. **Voice call mode:** talk hands-free while the character answers aloud. Offered, not chosen yet.
+2. **Longer term, if phones get slow with image-heavy chats:** store photos and chat backgrounds as separate IndexedDB records loaded when needed, instead of base64 inside the conversation JSON that is all loaded at start-up.
+3. **Declined by the owner, so don't build them:** "While you were away" group scenes, 3 drafts at once, choosing who a Director instruction is for, a DeepSeek search option next to Exa, and anything mood-related.
+4. **Possible separate project:** notes on an AI social-network game called Status are in `dzb/status-app-notes.md` on the owner's PC. It isn't started, so wait for them to ask.

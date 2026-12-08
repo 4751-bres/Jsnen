@@ -2619,6 +2619,11 @@ async function lockSubmit(){
   lockState.unlocked=true;hideLock();syncLockSettings();toast("🔒 App lock is on");
 }
 $("#lockPad").addEventListener("click",e=>{const k=e.target.closest("button[data-k]");if(k)lockKey(k.dataset.k);});
+// Escape closes an open panel on a laptop or desktop (the PIN screen keeps its own keys).
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Escape"||e.defaultPrevented||!$("#lockScreen").hidden)return;
+  if(document.querySelector(".sheet.on")){e.preventDefault();closeAll();}
+});
 document.addEventListener("keydown",e=>{if($("#lockScreen").hidden)return;if(/^\d$/.test(e.key))lockKey(e.key);else if(e.key==="Backspace")lockKey("del");else if(e.key==="Enter")lockKey("ok");});
 $("#lockCancel").onclick=()=>{hideLock();syncLockSettings();};
 $("#lockForgot").onclick=()=>{
