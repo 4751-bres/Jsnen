@@ -2356,7 +2356,7 @@ function renderMemoryLinks(){
 let rewriteTarget=null;
 function openRewrite(m){
   if(controller||!m||m.streaming||m.role!=="assistant"){toast("Wait for the reply to finish.");return;}
-  rewriteTarget=m;$("#rwText").value="";$("#rwBan").value="";
+  rewriteTarget=m;$("#rwText").value="";$("#rwBan").value="";$("#rwBanBox").open=false;
   $("#rwPresets").innerHTML=REWRITE_PRESETS.map(([label],i)=>'<button type="button" class="chip-btn all" data-i="'+i+'"><span>'+esc(label)+'</span></button>').join("");
   $("#rwPresets").querySelectorAll("button").forEach(b=>b.onclick=()=>runRewrite(REWRITE_PRESETS[Number(b.dataset.i)][1]));
   closeAll();openSheet("#rewriteSheet");

@@ -26,3 +26,10 @@ test('Ban & rewrite bans the phrase where you chose, then rewrites without it',(
   assert.match(page,/runRewrite\("Write it again without/);
   assert.match(page,/bot\.rewritten=meta\.rewrite\.label\|\|meta\.rewrite\.how;/);
 });
+
+test('the ban section is folded until tapped, and the text box has room',()=>{
+  const page=source();
+  assert.match(page,/<details class="rw-ban-box" id="rwBanBox">\s*<summary>Ban a phrase and rewrite<\/summary>/);
+  assert.match(page,/<textarea class="field" id="rwText" rows="4"/);
+  assert.match(page,/\$\("#rwBanBox"\)\.open=false;/);
+});

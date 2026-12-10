@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-192.png" />
 <meta name="color-scheme" content="dark light" />
 <title>DeepSeek Agents</title>
-<link rel="stylesheet" href="styles.css?v=20261210e" />
+<link rel="stylesheet" href="styles.css?v=20261210f" />
 </head>
 <body>
   <header>
@@ -460,16 +460,18 @@
   <section class="sheet bottom" id="rewriteSheet">
     <h3><span class="grow">Rewrite this reply</span><button class="icon-btn" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>
     <div class="body">
-      <div class="hint" style="margin-top:0">A new version of the same moment. The old one stays: swipe or use ‹ › to go back to it (1 request).</div>
+      <div class="hint rw-note">New version of the same moment; the old one stays (‹ ›).</div>
       <div class="dir-presets" id="rwPresets"></div>
-      <label for="rwBan">Ban a phrase and rewrite</label>
-      <div class="rw-ban">
-        <input class="field" id="rwBan" placeholder="e.g. a beat passes" autocomplete="off" />
-        <select class="field" id="rwBanScope" aria-label="Where to ban it"><option value="all">Every chat</option><option value="chat">This chat</option></select>
-      </div>
-      <button class="btn" id="rwBanGo" type="button" style="width:100%;margin-top:8px">Ban &amp; rewrite</button>
       <label for="rwText">Or say how</label>
-      <textarea class="field" id="rwText" rows="2" placeholder="e.g. She's jealous but hides it"></textarea>
+      <textarea class="field" id="rwText" rows="4" placeholder="e.g. She's jealous but hides it"></textarea>
+      <details class="rw-ban-box" id="rwBanBox">
+        <summary>Ban a phrase and rewrite</summary>
+        <div class="rw-ban">
+          <input class="field" id="rwBan" placeholder="e.g. a beat passes" autocomplete="off" />
+          <select class="field" id="rwBanScope" aria-label="Where to ban it"><option value="all">Every chat</option><option value="chat">This chat</option></select>
+        </div>
+        <button class="btn" id="rwBanGo" type="button" style="width:100%;margin-top:8px">Ban &amp; rewrite</button>
+      </details>
     </div>
     <div class="foot"><button class="btn primary" id="rwGo" type="button">Rewrite</button></div>
   </section>
@@ -873,7 +875,7 @@
     </div>
   </section>
 
-<script src="core.js?v=20261210e"></script>
-<script src="app.js?v=20261210e"></script>
+<script src="core.js?v=20261210f"></script>
+<script src="app.js?v=20261210f"></script>
 </body>
 </html>

@@ -893,3 +893,11 @@ input[type=range]{accent-color:var(--accent-fill)}
 .rw-ban input{flex:1;min-width:0}
 .rw-ban select{flex:0 0 128px}
 .version-badge{flex:0 0 auto;min-width:36px;padding:2px 6px;border-radius:8px;background:var(--surface-3);color:var(--text-2);font-size:12px;font-weight:650;text-align:center;font-variant-numeric:tabular-nums}
+/* Rewrite sheet: short note, roomy text box, ban section folded until tapped */
+.rw-note{margin:0 0 2px;font-size:12px}
+.rw-ban-box{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.rw-ban-box summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:14px;font-weight:600;color:var(--text-2)}
+.rw-ban-box summary::-webkit-details-marker{display:none}
+.rw-ban-box summary::after{content:"›";font-size:20px;color:var(--text-3);transition:transform .15s}
+.rw-ban-box[open] summary::after{transform:rotate(90deg)}
+.rw-ban-box[open]{padding-bottom:12px}
