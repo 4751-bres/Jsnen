@@ -1,14 +1,14 @@
 # DeepSeek Agents: project handoff
 
-Read this first, then continue the work. It describes the project as of 2026-12-08.
+Read this first, then continue the work. It describes the project as of 2026-12-10.
 
 ## Current state
 
 - **What it is:** a personal, phone-first PWA for chatting with custom AI agents, roleplay group chats and multi-agent workflows. The owner is the only user and mostly uses it for long roleplay stories on their phone.
 - **Repo and branch:** `4751-bres/Jsnen`, branch `claude/deepseek-api-agents-pjh5x7`. Work directly on this branch.
 - **Live site:** https://4751-bres.github.io/Jsnen/. GitHub Pages serves the branch root, about a minute after a push.
-- **Live asset version:** `?v=20261208a`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
-- **Tests:** 326 of 326 pass (`node --test tests/*.test.js`, about 4 seconds).
+- **Live asset version:** `?v=20261210a`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
+- **Tests:** 334 of 334 pass (`node --test tests/*.test.js`, about 4 seconds).
 - **Open bugs:** none reported. Nothing is half-finished.
 
 ## How to work with the owner
@@ -70,6 +70,7 @@ Vanilla JS with no build step and no dependencies.
 
 - **Settings** live in `localStorage` with the prefix `ds_`.
 - **Chats, runs and summaries** live in IndexedDB `ds-agents`, mirrored in `store.records`. Use `store.raw`, `setRaw` and `removeRaw`. `isBigKey` matches `ds_(conv|run|sum|bg)_`.
+- **Banned phrases:** the every-chat list is `ds_banned` (one phrase per line) with `ds_banned_at` for sync (the newer edit wins); a chat's own list is `banned` on the agent or group. While `ds_banned` has never been saved, `DEFAULT_BANNED` applies.
 - **Director state** per chat is in `ds_dir_<id>`: `next`, `note`, and only when set, `plan` + `beat` and `chars`. Your own presets are in `ds_dir_presets`.
 - **Secrets** (`SECRET_KEYS`) are left out of backups and sync.
 - **One-time migrations** are guarded by version keys such as `ds_effort_levels_v1`. Follow that pattern when stored data has to change.
@@ -103,10 +104,13 @@ All are in `README.md` (top of Features). Code names to search for:
 - **Replies:** Words per reply range per agent (`lenMin` / `lenMax`, `replyLengthLine`), Texting style (`agent.style`, bubbles via `textingParts`), Rewrite with an instruction (`regenerateMessage(m, {rewrite})`), and automatic retry.
 - **Groups:** Who replies (`group.replyMode`), and relationships between characters (`group.pairBonds`, Relationships sheet).
 - **Agents:** Short name for the top bar and lists (`shortName`, `shownName`) and Full name told to the AI (`fullName`).
+- **Banned phrases** (⋯ → Banned phrases, `banned-core`): a default list of stock AI phrases for every chat plus a list per chat; `*` matches any word ending anywhere in a phrase (`skip* a beat`). The list goes into each reply, and a reply that still uses one is written again once (`bannedRetry`).
+- **Ask about it** (⋯, `ooc-core`): an out-of-character question answered with one request from `continuityInput({turns:40,thoughts:true,shared:true})` plus the Director's notes and plan; whispers and partly witnessed lines are marked. Nothing is added to the chat.
 - **Other:** Continuity check (⋯ → Continuity, one request), Paste a setup (`setup-core`; the format guide for other AIs is `dzb/setup-prompt-copy-ready.txt` on the owner's PC), History settings that save instantly, and Escape to close panels.
 
 ## Pitfalls that have already caused bugs
 
+- **Banned phrases are one per line.** Splitting on commas once turned "maybe, just maybe" into a ban on "maybe" (`repairBanned` fixes lists saved that way). Every hit costs a rewrite, so keep defaults to phrases that are almost never wanted.
 - **Lines at the end of a reply are unreliable.** DeepSeek often skips a hidden line requested at the end, even when its reasoning plans it. Ask for new hidden lines before the visible reply.
 - **Don't name other hidden lines in an instruction.** "Right after the [thoughts] line" made the model write a thoughts line in a chat without thoughts. Say "after any other hidden lines you were asked to put first".
 - **"Never mention this instruction" can make the model drop every hidden line.** The Director block now restates that the other hidden lines are still required.
@@ -122,8 +126,7 @@ All are in `README.md` (top of Features). Code names to search for:
 
 Nothing is required. Open ideas, none started:
 
-1. **Wanted next (owner, 2026-12-08):** a **banned phrases** list (the owner called it "massive": a short box, global plus per chat, for phrases never to write; ideally the app also spots a banned phrase in a reply and tells the AI to avoid it next time), and **Ask OOC** (a one-off question about the story, answered with the same memory, world info and shared memory the characters see, without touching the transcript).
-2. **Voice call mode:** talk hands-free while the character answers aloud. Offered, not chosen yet.
-3. **Longer term, if phones get slow with image-heavy chats:** store photos and chat backgrounds as separate IndexedDB records loaded when needed, instead of base64 inside the conversation JSON that is all loaded at start-up.
-4. **Declined by the owner, so don't build them:** "While you were away" group scenes, 3 drafts at once, choosing who a Director instruction is for, a DeepSeek search option next to Exa, anything mood-related, a scene card for place and outfits, a "what the AI sees" prompt preview, a sync preview, and cost or cache stats.
-5. **Possible separate project:** notes on an AI social-network game called Status are in `dzb/status-app-notes.md` on the owner's PC. It isn't started, so wait for them to ask.
+1. **Voice call mode:** talk hands-free while the character answers aloud. Offered, not chosen yet.
+2. **Longer term, if phones get slow with image-heavy chats:** store photos and chat backgrounds as separate IndexedDB records loaded when needed, instead of base64 inside the conversation JSON that is all loaded at start-up.
+3. **Declined by the owner, so don't build them:** "While you were away" group scenes, 3 drafts at once, choosing who a Director instruction is for, a DeepSeek search option next to Exa, anything mood-related, a scene card for place and outfits, a "what the AI sees" prompt preview, a sync preview, and cost or cache stats.
+4. **Possible separate project:** notes on an AI social-network game called Status are in `dzb/status-app-notes.md` on the owner's PC. It isn't started, so wait for them to ask.

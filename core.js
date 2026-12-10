@@ -695,7 +695,7 @@ function pickInitiator(list,memberIds){
 // and end-to-end encryption with a sync password. Per-device settings (looks, phone, lock, keys) never travel.
 const SYNC_FILE="deepseek-agents-sync.json";
 function isSyncKey(key){
-  return /^ds_(agents|groups|workflows|personas|pins|model|base|ctx_limit|ctx_summary|provider_list|bg__all|banned)$/.test(key)||
+  return /^ds_(agents|groups|workflows|personas|pins|model|base|ctx_limit|ctx_summary|provider_list|bg__all|banned|banned_at)$/.test(key)||
     /^ds_(conv|run|sum|bg|dir|chap|rev)_.+$/.test(key);
 }
 function lastActivity(raw){
@@ -732,6 +732,7 @@ function mergeSyncData(local,remote){
     if(k==="ds_agents"||k==="ds_groups"||k==="ds_workflows"){out[k]=k in out?mergeListById(out[k],v,winner):v;continue;}
     if(k==="ds_personas"){out[k]=k in out?mergeListById(out[k],v,{},"name"):v;continue;}
     if(k==="ds_provider_list"){out[k]=k in out?mergeListById(out[k],v,{}):v;continue;}
+    if(k==="ds_banned"||k==="ds_banned_at"){if(!(k in out)||(Number(remote.ds_banned_at)||0)>(Number(local?.ds_banned_at)||0))out[k]=v;continue;}
     if(k==="ds_pins"){let a=[],b=[];try{a=JSON.parse(out[k]||"[]");b=JSON.parse(v);}catch(e){}out[k]=JSON.stringify([...new Set([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])])]);continue;}
     if(!(k in out))out[k]=v; // other settings: this device's choice stays
   }
@@ -2075,10 +2076,10 @@ function repairBanned(list){
   return out;
 }
 function bannedRegex(phrase){
-  const wild=/\*$/.test(phrase),base=String(phrase).replace(/\*+$/,"").trim().toLowerCase().replace(/[’`]/g,"'");
-  if(!base)return null;
-  const body=base.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"\\s+");
-  return new RegExp("(?<![\\p{L}\\p{N}])"+body+(wild?"[\\p{L}\\p{N}'-]*":"(?![\\p{L}\\p{N}])"),"iu");
+  const base=String(phrase).trim().toLowerCase().replace(/[’`]/g,"'").replace(/\*+/g,"*");
+  if(!base.replace(/\*/g,"").trim())return null;
+  const body=base.split("*").map(part=>part.replace(/[.+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"\\s+")).join("[\\p{L}\\p{N}'-]*");
+  return new RegExp("(?<![\\p{L}\\p{N}])"+body+(base.endsWith("*")?"":"(?![\\p{L}\\p{N}])"),"iu");
 }
 function bannedPhrasesIn(text,list){
   const t=String(text||"").replace(/[’`]/g,"'");
@@ -2086,7 +2087,7 @@ function bannedPhrasesIn(text,list){
 }
 function bannedInstruction(list,used){
   if(!list?.length)return "";
-  const show=p=>"\""+String(p).replace(/\*+$/,"…")+"\"";
+  const show=p=>"\""+String(p).replace(/\*+/g,"…")+"\"";
   return "BANNED PHRASES (set by the user): never write any of these words or phrases, or close variants of them: "+list.map(show).join(", ")+". Find a fresher way to say it."+
     (used?.length?" Your previous attempt used "+used.map(show).join(", ")+", so it was thrown away: write the reply again without them.":"");
 }

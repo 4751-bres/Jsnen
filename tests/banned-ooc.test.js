@@ -60,3 +60,26 @@ test('the every-chat list syncs; answers and story text keep who knows what',()=
   assert.match(page,/if\(oocChat!==chat\)\{\$\("#oocAnswers"\)\.innerHTML="";oocChat=chat;\}/);
   assert.match(page,/<div class="ooc-a">/);assert.doesNotMatch(page,/<p class="ooc-a">/);
 });
+
+test('* works anywhere in a phrase, so every default phrase can match',()=>{
+  const vm=require('node:vm'),list=vm.runInContext('DEFAULT_BANNED',core);
+  assert.deepEqual([...core.bannedPhrasesIn('A shiver ran down her spine.',['shiver* down'])],[]);
+  assert.deepEqual([...core.bannedPhrasesIn('It shivered down her spine.',['shiver* down'])],['shiver* down']);
+  assert.deepEqual([...core.bannedPhrasesIn('Her knuckles turned white.',['knuckles turn* white'])],['knuckles turn* white']);
+  assert.deepEqual([...core.bannedPhrasesIn('My heart skipped a beat.',['skip* a beat'])],['skip* a beat']);
+  assert.deepEqual([...core.bannedPhrasesIn('Skip the beat poetry.',['skip* a beat'])],[]);
+  for(const p of list.filter(p=>/\*./.test(p)))assert.ok(core.bannedRegex(p),p);
+  assert.match(core.bannedInstruction(['skip* a beat']),/"skip… a beat"/);
+});
+test('the most recently edited every-chat list wins when syncing',()=>{
+  const local={ds_banned:'smirk*',ds_banned_at:'100'},remote={ds_banned:'ozone',ds_banned_at:'200'};
+  assert.equal(core.mergeSyncData(local,remote).data.ds_banned,'ozone');
+  assert.equal(core.mergeSyncData({ds_banned:'smirk*',ds_banned_at:'300'},remote).data.ds_banned,'smirk*');
+  assert.equal(core.mergeSyncData({},remote).data.ds_banned,'ozone');
+  assert.equal(core.isSyncKey('ds_banned_at'),true);
+});
+test('a reply with versions keeps its buttons on one line',()=>{
+  const page=source();
+  assert.match(page,/actions\.classList\.add\("has-versions"\);/);
+  assert.match(page,/\.msg \.msg-actions\.has-versions \.copy-msg\{width:37px\}/);
+});

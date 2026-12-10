@@ -885,3 +885,6 @@ input[type=range]{accent-color:var(--accent-fill)}
 .ooc-item{padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-2)}
 .ooc-q{margin:0 0 6px;font-weight:650;color:var(--text);font-size:14.5px}
 .ooc-a{margin:0;color:var(--text-2);font-size:14.5px;line-height:1.5;white-space:pre-wrap}
+/* A reply with versions: slightly narrower buttons keep the whole row on one line at phone width */
+.msg .msg-actions.has-versions .copy-msg{width:37px}
+.msg .msg-actions.has-versions .copy-msg.ver{width:30px}

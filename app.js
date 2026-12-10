@@ -733,9 +733,10 @@ function createChatRow(m){
     if(!isWorkflow()){
       if(m.versions?.length>1){
         const selected=m.versionIndex||0;
-        const previous=actionButton("chevL","Previous message version",()=>selectMessageVersion(m,selected-1));previous.disabled=!!controller||!!m.streaming||selected===0;
+        actions.classList.add("has-versions");
+        const previous=actionButton("chevL","Previous message version",()=>selectMessageVersion(m,selected-1),"ver");previous.disabled=!!controller||!!m.streaming||selected===0;
         const count=document.createElement("span");count.className="version-count";count.textContent=(selected+1)+" / "+m.versions.length;
-        const next=actionButton("chevR","Next message version",()=>selectMessageVersion(m,selected+1));next.disabled=!!controller||!!m.streaming||selected===m.versions.length-1;
+        const next=actionButton("chevR","Next message version",()=>selectMessageVersion(m,selected+1),"ver");next.disabled=!!controller||!!m.streaming||selected===m.versions.length-1;
         actions.append(previous,count,next);
       }
       if(m.role==="assistant"){
@@ -2261,7 +2262,7 @@ $("#bannedDefaults").onclick=()=>{
 };
 $("#bannedSave").onclick=()=>{
   const global=parseBanned($("#bannedGlobal").value),chat=parseBanned($("#bannedChat").value);
-  try{localStorage.setItem("ds_banned",global.join("\n"));}catch(e){toast("Could not save.");return;}
+  try{localStorage.setItem("ds_banned",global.join("\n"));localStorage.setItem("ds_banned_at",String(Date.now()));}catch(e){toast("Could not save.");return;}
   if(!saveChatOption({banned:chat.length?chat:undefined}))return;
   closeAll();toast(global.length+chat.length?"Banned phrases saved · "+(global.length+chat.length)+" in this chat":"No banned phrases");
 };
