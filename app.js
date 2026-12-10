@@ -452,7 +452,7 @@ async function regenerateMessage(message,extra={}){
   for(const key of ["agentId","agentName","agentEmoji","characterName","whisperTo"])if(message[key])meta[key]=message[key];
   if(message.sources)meta.forceSearch=true; // a reply that used the web keeps using it when regenerated
   if(message.directed)meta.redirect=message.directed; // and a directed reply keeps its direction
-  if(extra.rewrite)meta.rewrite={how:extra.rewrite,text:cleanCharacterReply(message.content||"")};
+  if(extra.rewrite)meta.rewrite={how:extra.rewrite,label:extra.rewriteLabel,text:cleanCharacterReply(message.content||"")};
   messages=branch.prefix;
   const mood=moodOptions(agent);Object.assign(meta,moodMeta(mood));
   try{
@@ -2361,11 +2361,11 @@ function openRewrite(m){
   $("#rwPresets").querySelectorAll("button").forEach(b=>b.onclick=()=>runRewrite(REWRITE_PRESETS[Number(b.dataset.i)][1]));
   closeAll();openSheet("#rewriteSheet");
 }
-function runRewrite(how){
+function runRewrite(how,label){
   const m=rewriteTarget,text=String(how||"").trim();
   if(!text){toast("Pick a change or write how to rewrite it.");return;}
   rewriteTarget=null;closeAll();
-  if(m&&messages.includes(m))regenerateMessage(m,{rewrite:text});
+  if(m&&messages.includes(m))regenerateMessage(m,{rewrite:text,rewriteLabel:label});
 }
 $("#rwGo").onclick=()=>runRewrite($("#rwText").value);
 // Ban a phrase (for every chat or just this one) and rewrite the reply without it, in one step.
@@ -2381,7 +2381,7 @@ $("#rwBanGo").onclick=()=>{
     if(!global.some(same))try{localStorage.setItem("ds_banned",[...global,phrase].join("\n"));localStorage.setItem("ds_banned_at",String(Date.now()));}catch(e){toast("Could not save.");return;}
   }
   toast("“"+phrase.replace(/\*+/g,"…")+"” banned"+($("#rwBanScope").value==="chat"?" in this chat":" in every chat"));
-  runRewrite("Write it again without \""+phrase.replace(/\*+/g,"…")+"\" or anything like it; keep everything else as close to the original as you can.");
+  runRewrite("Write it again without \""+phrase.replace(/\*+/g,"…")+"\" or anything like it; keep everything else as close to the original as you can.","banned “"+phrase.replace(/\*+/g,"…")+"”");
 };
 
 /* ---------- Continuity check: one request compares the recent story with memory, world info and the cast ---------- */
@@ -2967,7 +2967,7 @@ async function streamCompletion(agent,apiMessages,meta={}){
       for(const [target,v] of Object.entries(pairFeelings(conversationMessages.slice(0,-1))[speaker]||{}))previous[target]=v.level;
       payload.messages=[...payload.messages,{role:"system",content:pairInstruction(pairNames,previous)}];
     }
-    if(meta.rewrite&&typeof rewriteInstruction==="function"){bot.rewritten=meta.rewrite.how;payload.messages=[...payload.messages,{role:"system",content:rewriteInstruction(meta.rewrite)}];}
+    if(meta.rewrite&&typeof rewriteInstruction==="function"){bot.rewritten=meta.rewrite.label||meta.rewrite.how;payload.messages=[...payload.messages,{role:"system",content:rewriteInstruction(meta.rewrite)}];}
     // A regenerated reply keeps the instruction it was first written with; a newer one stays waiting for the next reply.
     const savedDirection=meta.workflowRoleId?null:directionFor(convId);
     const direction=savedDirection&&meta.redirect?{...savedDirection,next:meta.redirect}:savedDirection;

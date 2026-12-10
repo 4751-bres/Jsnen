@@ -34,7 +34,7 @@ test('rewrite: presets, the instruction carries the old version, and it becomes 
   assert.equal(core.rewriteInstruction({how:' '}),'');
   const page=source();
   assert.match(page,/id="rewriteSheet"/);assert.match(page,/id="mmRewrite"/);
-  assert.match(page,/if\(extra\.rewrite\)meta\.rewrite=\{how:extra\.rewrite,text:cleanCharacterReply\(message\.content\|\|""\)\};/);
-  assert.match(page,/regenerateMessage\(m,\{rewrite:text\}\)/);
+  assert.match(page,/if\(extra\.rewrite\)meta\.rewrite=\{how:extra\.rewrite,label:extra\.rewriteLabel,text:cleanCharacterReply\(message\.content\|\|""\)\};/);
+  assert.match(page,/regenerateMessage\(m,\{rewrite:text,rewriteLabel:label\}\)/);
   assert.match(page,/rewritten:message\.rewritten[,}]/);
 });

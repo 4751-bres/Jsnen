@@ -24,4 +24,5 @@ test('Ban & rewrite bans the phrase where you chose, then rewrites without it',(
   assert.match(page,/saveChatOption\(\{banned:\[\.\.\.own,phrase\]\}\)/);
   assert.match(page,/localStorage\.setItem\("ds_banned",\[\.\.\.global,phrase\]\.join\("\\n"\)\);localStorage\.setItem\("ds_banned_at"/);
   assert.match(page,/runRewrite\("Write it again without/);
+  assert.match(page,/bot\.rewritten=meta\.rewrite\.label\|\|meta\.rewrite\.how;/);
 });
