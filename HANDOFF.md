@@ -7,7 +7,7 @@ Read this first, then continue the work. It describes the project as of 2026-12-
 - **What it is:** a personal, phone-first PWA for chatting with custom AI agents, roleplay group chats and multi-agent workflows. The owner is the only user and mostly uses it for long roleplay stories on their phone.
 - **Repo and branch:** `4751-bres/Jsnen`, branch `claude/deepseek-api-agents-pjh5x7`. Work directly on this branch.
 - **Live site:** https://4751-bres.github.io/Jsnen/. GitHub Pages serves the branch root, about a minute after a push.
-- **Live asset version:** `?v=20261210e`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
+- **Live asset version:** `?v=20261210f`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
 - **Tests:** 334 of 334 pass (`node --test tests/*.test.js`, about 4 seconds).
 - **Open bugs:** none reported. Nothing is half-finished.
 
@@ -45,7 +45,7 @@ Vanilla JS with no build step and no dependencies.
 4. Check phone layouts at 384×832, and at about 384×400 for keyboard-up.
 5. Bump `?v=YYYYMMDDx` on all three assets in `index.html` **and** in `sw.js`'s `importScripts("core.js?v=…")` for any change. The owner sees this stamp as the **App version** at the bottom of Settings (`20261210e` shows as 2026.12.10e) and expects it to go up with every update. `tests/sw-parity-escape.test.js` fails if they differ. Otherwise phones mix a new page with a cached script, and background replies run old code.
 6. Commit with the same author as recent commits (`git log -1 --format='%an <%ae>'`). The repo's local git config says `Codex`, which is out of date, so pass `-c user.name=... -c user.email=...`.
-7. Push, then confirm with `git ls-remote origin claude/deepseek-api-agents-pjh5x7`. On the owner's PC, Git Credential Manager prints a crash stack trace even when the push works, and one push has also failed without any visible error.
+7. Push, then confirm with `git ls-remote origin claude/deepseek-api-agents-pjh5x7`. On the owner's PC, Git Credential Manager prints a crash stack trace even when the push works, and one push has also failed without any visible error. When it fails with "could not read Username", push with the signed-in GitHub CLI for that one command: `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:claude/deepseek-api-agents-pjh5x7`.
 8. Wait for the live page to serve the new `?v=`, reload it, and check the console there too.
 
 ## Live testing
