@@ -2078,7 +2078,7 @@ function toggleNoteLine(note,line){
 // New-device password. GATE_CODE holds only a salted PBKDF2 hash ("gate1:<salt>:<hash>"), made in Settings on the
 // owner's phone; the password itself is never stored. Empty = no gate. Devices that already have app data, or that
 // entered the password once, are never asked.
-const GATE_CODE="";
+const GATE_CODE="gate1:4iZsXP28LoJIR9md5DQ2Hw==:eayLy9JJi52+DfO5GZAQCRBqOYuYwMbpphfeP8qvGSc=";
 const GATE_ITER=210000;
 function b64(bytes){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s);}
 function parseGateCode(code){
