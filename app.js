@@ -1976,6 +1976,20 @@ function openBookmarks(){
 }
 $("#bookmarkMenu").onclick=openBookmarks;
 
+/* ---------- Versions: every message with ‹ › versions, to jump back to a fork ---------- */
+$("#versionsMenu").onclick=()=>{
+  if(isWorkflow()){toast("Versions work in agent and group chats.");return;}
+  const list=versionList(messages),user=isGroup()&&isRoleplayGroup(curGroup())?curGroup().roleplay.user.name:"You",other=isGroup()?"":curAgent()?.name;
+  $("#versionsList").innerHTML=list.length?"":'<div class="hint" style="margin:0">No other versions yet. Regenerate, rewrite or edit a message and its versions show here.</div>';
+  for(const v of list.reverse()){
+    const row=document.createElement("button");row.type="button";row.className="world-row";
+    row.innerHTML='<span class="version-badge">'+v.current+'/'+v.count+'</span><span class="world-meta"><b>'+esc(v.role==="user"?user:(v.who||other||"Reply"))+(v.at?' · <small style="display:inline">'+esc(messageTime(v.at))+'</small>':"")+'</b><small style="white-space:normal">'+esc(v.preview)+'</small></span>';
+    row.onclick=()=>{closeAll();setTimeout(()=>focusMessage(v.index),250);};
+    $("#versionsList").appendChild(row);
+  }
+  closeAll();openSheet("#versionsSheet");
+};
+
 /* ---------- Chapters: named breaks in long stories ---------- */
 function chaptersFor(id){try{return normalizeChapters(JSON.parse(localStorage.getItem("ds_chap_"+id)));}catch(e){return [];}}
 function saveChapters(id,list){
@@ -2342,7 +2356,7 @@ function renderMemoryLinks(){
 let rewriteTarget=null;
 function openRewrite(m){
   if(controller||!m||m.streaming||m.role!=="assistant"){toast("Wait for the reply to finish.");return;}
-  rewriteTarget=m;$("#rwText").value="";
+  rewriteTarget=m;$("#rwText").value="";$("#rwBan").value="";
   $("#rwPresets").innerHTML=REWRITE_PRESETS.map(([label],i)=>'<button type="button" class="chip-btn all" data-i="'+i+'"><span>'+esc(label)+'</span></button>').join("");
   $("#rwPresets").querySelectorAll("button").forEach(b=>b.onclick=()=>runRewrite(REWRITE_PRESETS[Number(b.dataset.i)][1]));
   closeAll();openSheet("#rewriteSheet");
@@ -2354,6 +2368,21 @@ function runRewrite(how){
   if(m&&messages.includes(m))regenerateMessage(m,{rewrite:text});
 }
 $("#rwGo").onclick=()=>runRewrite($("#rwText").value);
+// Ban a phrase (for every chat or just this one) and rewrite the reply without it, in one step.
+$("#rwBanGo").onclick=()=>{
+  const phrase=parseBanned($("#rwBan").value)[0];
+  if(!phrase){toast("Write the phrase to ban first.");return;}
+  const same=p=>p.toLowerCase()===phrase.toLowerCase();
+  if($("#rwBanScope").value==="chat"){
+    const own=chatOwner()?.banned||[];
+    if(!own.some(same)&&!saveChatOption({banned:[...own,phrase]}))return;
+  }else{
+    const global=globalBanned();
+    if(!global.some(same))try{localStorage.setItem("ds_banned",[...global,phrase].join("\n"));localStorage.setItem("ds_banned_at",String(Date.now()));}catch(e){toast("Could not save.");return;}
+  }
+  toast("“"+phrase.replace(/\*+/g,"…")+"” banned"+($("#rwBanScope").value==="chat"?" in this chat":" in every chat"));
+  runRewrite("Write it again without \""+phrase.replace(/\*+/g,"…")+"\" or anything like it; keep everything else as close to the original as you can.");
+};
 
 /* ---------- Continuity check: one request compares the recent story with memory, world info and the cast ---------- */
 let continuityRunning=false;
@@ -2462,7 +2491,7 @@ $("#chatMenuBtn").onclick=()=>{
   $("#copyToGroupBtn").disabled=!!controller||!!sequence||!!readingImages;
   const file=messages.length?textFileFor():null;
   $("#shareTxt").hidden=!(file&&navigator.canShare?.({files:[file]}));
-  for(const id of ["#dlTxt","#shareTxt","#dlMd"])$(id).disabled=!messages.length;
+  for(const id of ["#dlTxt","#shareTxt","#dlMd","#dlStory"])$(id).disabled=!messages.length;
   renderReplyMode();
   renderContextMenu();
   closeAll();openSheet("#chatMenu");
@@ -2478,6 +2507,12 @@ $("#shareTxt").onclick=async()=>{
   try{await navigator.share({files:[file],title:file.name});}catch(e){if(e.name!=="AbortError")toast("Sharing failed. Use Download as text instead.");}
 };
 $("#dlMd").onclick=()=>$("#exportChat").click();
+$("#dlStory").onclick=()=>{
+  if(!messages.length){toast("This chat is empty.");return;}
+  const c=currentChatExport(),name=chatFileName(c.item.name+" story","txt");
+  downloadFile(name,chatToText(c.title,messages,{userName:c.userName,assistantName:c.assistantName,intro:c.intro,chapters:chaptersFor(currentId),clean:true}),"text/plain;charset=utf-8");
+  toast("Saved "+name);
+};
 $("#exportChat").onclick=()=>{
   if(!messages.length){toast("This chat is empty.");return;}
   const item=isWorkflow()?curWorkflow():isGroup()?curGroup():curAgent();

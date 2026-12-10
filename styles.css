@@ -888,3 +888,8 @@ input[type=range]{accent-color:var(--accent-fill)}
 /* A reply with versions: slightly narrower buttons keep the whole row on one line at phone width */
 .msg .msg-actions.has-versions .copy-msg{width:37px}
 .msg .msg-actions.has-versions .copy-msg.ver{width:30px}
+/* Ban & rewrite row, version badges */
+.rw-ban{display:flex;gap:8px}
+.rw-ban input{flex:1;min-width:0}
+.rw-ban select{flex:0 0 128px}
+.version-badge{flex:0 0 auto;min-width:36px;padding:2px 6px;border-radius:8px;background:var(--surface-3);color:var(--text-2);font-size:12px;font-weight:650;text-align:center;font-variant-numeric:tabular-nums}

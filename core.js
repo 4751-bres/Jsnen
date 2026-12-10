@@ -871,6 +871,11 @@ function chatStats(list){
 /* stats-core:end */
 /* bookmarks-core:start */
 // Bookmarked messages in chat order, with a short preview for the list.
+function versionList(list){
+  return (list||[]).map((m,index)=>({m,index})).filter(x=>x.m&&Array.isArray(x.m.versions)&&x.m.versions.length>1)
+    .map(({m,index})=>({index,at:m.at||0,role:m.role,who:m.role==="user"?"":(m.characterName||m.agentName||""),count:m.versions.length,
+      current:Math.min(m.versions.length,(Number(m.versionIndex)||0)+1),preview:String(m.content||"").replace(/\s+/g," ").trim().slice(0,140)}));
+}
 function bookmarkList(list){
   return (list||[]).map((m,index)=>({m,index})).filter(x=>x.m&&x.m.starred&&(x.m.role==="user"||x.m.role==="assistant"))
     .map(({m,index})=>({index,at:m.at||0,role:m.role,who:m.role==="user"?"":(m.characterName||m.agentName||""),
@@ -1483,10 +1488,18 @@ function chatToText(title,list,options={}){
   const placed=placeChapters(options.chapters,list);
   const visible=(list||[]).filter(m=>(m.role==="user"||m.role==="assistant")&&!m.error&&(m.content||m.images?.length));
   const now=options.now||Date.now(),name=String(title||"Chat");
-  const out=[name,"Saved "+longDate(now)+" at "+clockTime(now)+" · "+visible.length+" message"+(visible.length===1?"":"s"),"=".repeat(Math.min(48,Math.max(24,name.length)))];
-  if(options.intro)out.push("",String(options.intro).trim());
+  const clean=!!options.clean;
+  const out=clean?[name,"=".repeat(Math.min(48,Math.max(24,name.length)))]:[name,"Saved "+longDate(now)+" at "+clockTime(now)+" · "+visible.length+" message"+(visible.length===1?"":"s"),"=".repeat(Math.min(48,Math.max(24,name.length)))];
+  if(options.intro)out.push("",clean?storyProse(options.intro):String(options.intro).trim());
   let day="";
   for(const m of visible){
+    if(clean){
+      for(const ch of placed.byIndex.get((list||[]).indexOf(m))||[])out.push("","","═══ "+chapterLabel(ch).toUpperCase()+" ═══");
+      if(!m.content)continue;
+      const who=m.role==="user"?(options.userName||"You"):(m.characterName||m.agentName||options.assistantName||"");
+      out.push("",(who?who+": ":"")+storyProse(m.content));
+      continue;
+    }
     if(m.at){const k=dayKey(m.at);if(k!==day){day=k;out.push("","—— "+longDate(m.at)+" ——");}}
     for(const ch of placed.byIndex.get((list||[]).indexOf(m))||[])out.push("","═══ "+chapterLabel(ch).toUpperCase()+" ═══");
     const who=m.role==="user"?(options.userName||"You"):(m.characterName||m.agentName||m.workflowRoleName||options.assistantName||"Assistant");
@@ -1497,6 +1510,10 @@ function chatToText(title,list,options={}){
     if(m.sources?.length)out.push("Sources:",...m.sources.map((s,i)=>"  ["+(i+1)+"] "+s.title+" — "+s.url));
   }
   return out.join("\n")+"\n";
+}
+// Story text for a book-like export: hidden lines removed, *action* marks dropped, spacing tidied.
+function storyProse(text){
+  return stripStrayTags(String(text||"").replace(/\r\n/g,"\n")).replace(/\*([^*\n]+)\*/g,"$1").replace(/\n{3,}/g,"\n\n").trim();
 }
 function chatFileName(name,ext,now){
   const d=new Date(now||Date.now()),safe=String(name||"chat").replace(/[^\p{L}\p{N}\- ]+/gu,"").trim().replace(/\s+/g,"-").slice(0,60)||"chat";
