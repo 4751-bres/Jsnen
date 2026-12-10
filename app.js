@@ -320,7 +320,7 @@ function refreshHeader(){
     const p=providerFor(a);
     const full=String(a.fullName||"").trim(),texting=a.style==="texting";
     $("#hSub").textContent=tech?(a.provider&&p.id?p.name+" · ":"")+(a.model||p.model||store.model)+(a.think&&a.think!=="off"?" · thinking "+a.think:" · temp "+a.temp)+usedText
-      :[full&&full!==shownName(a)?full:"",texting?"Texting":""].filter(Boolean).join(" · ")||"Tap for model and settings";
+      :[full&&full!==shownName(a)?full:"",texting?"Texting":""].filter(Boolean).join(" · ");
     $("#input").placeholder="Message your agent…";
   }
 }
@@ -2830,7 +2830,7 @@ function draftKey(){return "ds_draft_"+currentKind+":"+currentId;}
 function clearDraft(){try{localStorage.removeItem(draftKey());}catch(e){}}
 function autoGrow(){
   const before=input.offsetHeight;
-  input.style.height="auto";input.style.height=Math.min(input.scrollHeight,window.innerHeight*0.38)+"px";
+  input.style.height="auto";const cap=window.innerHeight*0.38;input.style.height=Math.min(input.scrollHeight,cap)+"px";input.style.overflowY=input.scrollHeight>cap?"auto":"hidden";
   if(input.offsetHeight!==before&&typeof chatFollowing!=="undefined"&&chatFollowing){const chat=document.getElementById("chat");if(chat)chat.scrollTop=chat.scrollHeight;}
 }
 input.addEventListener("input",()=>{autoGrow();try{if(input.value)localStorage.setItem(draftKey(),input.value);else clearDraft();}catch(e){/* Draft is still in the box. */}});
