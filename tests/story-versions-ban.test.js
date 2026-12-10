@@ -10,6 +10,7 @@ test('Story export keeps chapters and prose only',()=>{
   assert.match(text,/Rin: I sit down\. Quiet night\?/);assert.match(text,/Nadia: She smiles\. It was\./);
   assert.match(core.chatToText('X',list,{userName:'Rin'}),/thoughts: He is cute/);
   assert.equal(core.storyProse('*He waits.*\n\n\n\nThen [bond: 40]'),'He waits.\n\nThen');
+  assert.equal(core.storyProse('*I sit on the couch* Just rotting, honestly.'),'I sit on the couch. Just rotting, honestly.');
 });
 test('Versions lists every message with ‹ › versions',()=>{
   const list=[{role:'user',content:'a'},{role:'assistant',characterName:'Max',content:'b  c',versions:[{},{},{}],versionIndex:1},{role:'assistant',content:'d',versions:[{}]}];

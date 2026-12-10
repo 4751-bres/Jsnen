@@ -1513,7 +1513,7 @@ function chatToText(title,list,options={}){
 }
 // Story text for a book-like export: hidden lines removed, *action* marks dropped, spacing tidied.
 function storyProse(text){
-  return stripStrayTags(String(text||"").replace(/\r\n/g,"\n")).replace(/\*([^*\n]+)\*/g,"$1").replace(/\n{3,}/g,"\n\n").trim();
+  return stripStrayTags(String(text||"").replace(/\r\n/g,"\n")).replace(/\*([^*\n]+)\*/g,(all,t)=>{const x=t.trim();return /[.!?…,;:\u2014-]$/.test(x)?x:x+".";}).replace(/\n{3,}/g,"\n\n").trim();
 }
 function chatFileName(name,ext,now){
   const d=new Date(now||Date.now()),safe=String(name||"chat").replace(/[^\p{L}\p{N}\- ]+/gu,"").trim().replace(/\s+/g,"-").slice(0,60)||"chat";
