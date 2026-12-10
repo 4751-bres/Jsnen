@@ -7,7 +7,7 @@ Read this first, then continue the work. It describes the project as of 2026-12-
 - **What it is:** a personal, phone-first PWA for chatting with custom AI agents, roleplay group chats and multi-agent workflows. The owner is the only user and mostly uses it for long roleplay stories on their phone.
 - **Repo and branch:** `4751-bres/Jsnen`, branch `claude/deepseek-api-agents-pjh5x7`. Work directly on this branch.
 - **Live site:** https://4751-bres.github.io/Jsnen/. GitHub Pages serves the branch root, about a minute after a push.
-- **Live asset version:** `?v=20261210h`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
+- **Live asset version:** `?v=20261210i`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
 - **Tests:** 334 of 334 pass (`node --test tests/*.test.js`, about 4 seconds).
 - **Open bugs:** none reported. Nothing is half-finished.
 

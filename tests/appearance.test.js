@@ -56,3 +56,9 @@ test('refreshed layout: one composer pill, settings in the drawer, quiet reply r
   assert.match(css,/body:not\(\.show-tech\) \.reply-meta \.tok\{display:none\}/);
   assert.match(css,/:root\[data-dark="amoled"\]\{/);
 });
+
+test('with the keyboard up, drags where nothing scrolls do not move the page',()=>{
+  const {read}=require('./source');const app=read('app.js');
+  assert.match(app,/function canScrollFrom\(el\)/);
+  assert.match(app,/document\.addEventListener\("touchmove",e=>\{[\s\S]{0,200}classList\.contains\("typing"\)[\s\S]{0,120}if\(!canScrollFrom\(e\.target\)\)e\.preventDefault\(\);[\s\S]{0,10}\},\{passive:false\}\);/);
+});

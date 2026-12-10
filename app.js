@@ -1577,6 +1577,22 @@ $("#deviceSelect").onchange=e=>{
   applyDeviceProfile();toast("Saved for this phone. Reload the page to apply it fully.");
 };
 if(window.visualViewport){visualViewport.addEventListener("resize",fitToViewport);visualViewport.addEventListener("scroll",fitToViewport);fitToViewport();}
+// Keyboard up: a drag that starts where nothing can scroll (the message box, header, chips) would scroll the page
+// itself and leave a gap above the keyboard, so it is ignored. Lists, sheets, long text and pinch-zoom still work.
+function canScrollFrom(el){
+  for(;el&&el!==document.body&&el.nodeType===1;el=el.parentElement){
+    if(el.matches?.('input[type="range"]'))return true;
+    const cs=getComputedStyle(el);
+    if(/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight+1)return true;
+    if(/(auto|scroll)/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth+1)return true;
+    if(el.tagName==="TEXTAREA"&&el.scrollHeight>el.clientHeight+1)return true;
+  }
+  return false;
+}
+document.addEventListener("touchmove",e=>{
+  if(e.touches.length!==1||!document.body.classList.contains("typing")||safeDevice())return;
+  if(!canScrollFrom(e.target))e.preventDefault();
+},{passive:false});
 $("#webBtn").onclick=()=>{store.webOn=!store.webOn;renderWebBtn();toast(store.webOn?"🌐 Web search on — replies will search the web and cite sources":"Web search off");};
 // Folded by default: one small line at the end of the reply; tap it to see the list.
 function sourcesHtml(m){
