@@ -7,7 +7,7 @@ Read this first, then continue the work. It describes the project as of 2026-12-
 - **What it is:** a personal, phone-first PWA for chatting with custom AI agents, roleplay group chats and multi-agent workflows. The owner is the only user and mostly uses it for long roleplay stories on their phone.
 - **Repo and branch:** `4751-bres/Jsnen`, branch `claude/deepseek-api-agents-pjh5x7`. Work directly on this branch.
 - **Live site:** https://4751-bres.github.io/Jsnen/. GitHub Pages serves the branch root, about a minute after a push.
-- **Live asset version:** `?v=20261210f`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
+- **Live asset version:** `?v=20261210g`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
 - **Tests:** 334 of 334 pass (`node --test tests/*.test.js`, about 4 seconds).
 - **Open bugs:** none reported. Nothing is half-finished.
 
@@ -130,3 +130,11 @@ Nothing is required. Open ideas, none started:
 2. **Longer term, if phones get slow with image-heavy chats:** store photos and chat backgrounds as separate IndexedDB records loaded when needed, instead of base64 inside the conversation JSON that is all loaded at start-up.
 3. **Declined by the owner, so don't build them:** "While you were away" group scenes, 3 drafts at once, choosing who a Director instruction is for, a DeepSeek search option next to Exa, anything mood-related, a scene card for place and outfits, a "what the AI sees" prompt preview, a sync preview, and cost or cache stats.
 4. **Possible separate project:** notes on an AI social-network game called Status are in `dzb/status-app-notes.md` on the owner's PC. It isn't started, so wait for them to ask.
+
+## UI refresh (2026.12.10g)
+
+- Dark style setting (`appearance.dark`: charcoal default, amoled, warm, midnight) sets `data-dark` on `<html>` when the theme is dark; palettes live at the end of `styles.css`. Outside Midnight `darkBubbleVars` mixes the accent into the user bubble.
+- `appearance.tech` (Show technical details) brings back model and tokens in the header and reply meta; off by default.
+- Replies with a speaker line get `.has-who` (kept in `updateChatRow` via `d._hasWho`): a grid with the avatar in a left column.
+- Reply row: regenerate, rewrite, copy, then ⋯ (`.act-dots`) toggling `.act-more` with labelled Read aloud, Bookmark, Add to memory, Edit, Delete. User messages keep all icons inline.
+- Composer markup is `.composer > .composer-pill`. Settings (`#setBtn`) moved into the Chats drawer header. Agents with no chat, not pinned and not open fold under "More agents" (`showUnused`).
