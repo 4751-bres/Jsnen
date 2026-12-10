@@ -901,3 +901,81 @@ input[type=range]{accent-color:var(--accent-fill)}
 .rw-ban-box summary::after{content:"›";font-size:20px;color:var(--text-3);transition:transform .15s}
 .rw-ban-box[open] summary::after{transform:rotate(90deg)}
 .rw-ban-box[open]{padding-bottom:12px}
+
+/* ---------- Refresh: dark styles, tonal surfaces instead of outlines, round avatars, one composer pill ---------- */
+:root[data-dark="charcoal"]{
+  --bg:#141414; --surface-1:#1f1f21; --surface-2:#262628; --surface-3:#2f2f32;
+  --line:#2a2a2d; --line-strong:#3a3a3e; --text:#ececee; --text-2:#b3b3b8; --text-3:#8d8d93;
+  --code-bg:#0f0f10; --scrim:rgba(0,0,0,.66);
+}
+:root[data-dark="amoled"]{
+  --bg:#000000; --surface-1:#121214; --surface-2:#1a1a1d; --surface-3:#242427;
+  --line:#1f1f22; --line-strong:#303034; --text:#eeeeef; --text-2:#b0b0b5; --text-3:#8a8a90;
+  --code-bg:#0a0a0b; --scrim:rgba(0,0,0,.72);
+}
+:root[data-dark="warm"]{
+  --bg:#17130f; --surface-1:#211c16; --surface-2:#29231c; --surface-3:#332b22;
+  --line:#2e271f; --line-strong:#43392d; --text:#f1e9dc; --text-2:#c3b6a2; --text-3:#9c8f7c;
+  --code-bg:#120f0b; --scrim:rgba(8,5,2,.68);
+}
+/* Outlines out, tonal fills in */
+header{border-bottom:0}
+.h-avatar{border-radius:50%;border:0;box-shadow:0 0 0 2px color-mix(in srgb,var(--mood) 45%,transparent)}
+header .title .sub:empty{display:none}
+.sheet{border:0}
+.sheet h3,.sheet .foot{border-color:transparent}
+.field{border-color:transparent;background:var(--surface-2)}
+.field:focus{border-color:var(--accent)}
+.responders{border-top:0}
+.chip-btn{border-color:transparent;background:var(--surface-1)}
+.chip-btn.all{background:var(--surface-2)}
+.chip-btn .av,.who .av,.agent-row .av,.avatar-row .av{border:0;border-radius:50%}
+.older-messages,#jumpToLatest{border-color:transparent}
+.day-divider::before,.day-divider::after{background:transparent}
+.day-divider{justify-content:center;font-weight:550}
+.scene-card{border:0;background:var(--surface-1)}
+.reasoning summary{border-color:transparent;background:var(--surface-1)}
+body.bubbles .msg.bot .msg-body,body.has-bg .msg.bot .msg-body{border:0}
+body.bubbles .msg.bot.tinted .msg-body,body.has-bg .msg.bot.tinted .msg-body{border-left:0}
+.msg.tinted .who .av{box-shadow:0 0 0 2px color-mix(in srgb,var(--char) 40%,transparent)}
+/* Avatar beside each reply, name and text in one column */
+.msg.bot.has-who{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:10px;row-gap:6px;align-items:start}
+.msg.bot.has-who>*{grid-column:2}
+.msg.bot.has-who>.who{display:contents}
+.msg.bot.has-who>.who .av{grid-column:1;grid-row:1/span 8;width:32px;height:32px;font-size:16px}
+.who-text{display:flex;align-items:baseline;gap:8px;min-width:0}
+.msg.bot.has-who>.who .who-text{grid-column:2;grid-row:1}
+/* Technical details (model, tokens) only on request */
+body:not(.show-tech) .reply-meta .tok{display:none}
+/* Quiet reply row: bigger thumb targets, rarer actions under ⋯ with labels */
+.msg .copy-msg{width:40px;height:40px;border-radius:20px}
+.msg .msg-actions.has-versions .copy-msg{width:37px}
+.msg .msg-actions.has-versions .ver{width:30px}
+.act-dots[aria-expanded="true"]{color:var(--accent);background:var(--accent-soft)}
+.act-more{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 2px 6px}
+.act-more[hidden]{display:none}
+.msg .act-more .copy-msg{width:auto;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 11px;background:var(--surface-1);color:var(--text-2);font-size:13.5px;font-weight:550}
+.msg .act-more .copy-msg.act-del{color:var(--danger)}
+body.hide-speak .act-more .act-speak{display:none}
+/* One composer pill: ＋, the message box and Send share a single rounded surface */
+.composer{align-items:stretch}
+.composer-pill{flex:1;min-width:0;display:flex;align-items:flex-end;gap:4px;padding:5px;border-radius:26px;background:var(--surface-1);transition:box-shadow var(--dur-fast)}
+.composer-pill:focus-within{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent)}
+.composer-pill textarea,.composer-pill textarea:focus{border:0;background:transparent;padding:10px 6px;min-height:42px;border-radius:0}
+.composer-pill #toolsBtn{width:42px;height:42px;margin:0;border:0;background:var(--surface-2)}
+.composer-pill .send{width:42px;height:42px}
+.composer-tools button#attachBtn,.composer-tools button#webBtn,.composer-tools button#draftBtn,.composer-tools button#ideasBtn,.composer-tools button#whisperBtn{border-color:transparent}
+/* Chats drawer: big title, pill search, Settings gear, folded agents */
+.drawer h3{font-size:26px;letter-spacing:-.02em;padding:16px 8px 10px 20px}
+.drawer h3 #setBtn{background:var(--surface-2);border-radius:50%}
+.drawer-tools input,.drawer-tools select{border-radius:22px}
+.sect-label{font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
+.sect-btn{border-color:transparent;background:var(--surface-2)}
+.agent-row{padding:8px 4px 8px 10px}
+.agent-row.active{border-color:transparent}
+.agent-row .av{width:44px;height:44px}
+.more-agents{width:100%;display:flex;align-items:center;gap:10px;min-height:56px;margin-top:2px;padding:6px 12px 6px 10px;border:0;border-radius:var(--radius-md);background:transparent;color:var(--text-2);font-size:15px;font-weight:550;text-align:left}
+.more-agents .av{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--surface-2)}
+.more-agents .grow{flex:1}
+.more-agents:hover{background:var(--surface-2)}
+.more-agents>svg{width:18px;height:18px}

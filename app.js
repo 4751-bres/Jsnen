@@ -25,6 +25,7 @@ const ICONS={
   book:'<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
   skip:'<path d="M5 5.5l9 6.5-9 6.5z"/><path d="M18 5v14"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
+  dots:'<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
   trash:'<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>',
   speaker:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
   heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'
@@ -291,7 +292,7 @@ function curWorkflow(){return workflows.find(w=>w.id===currentId);}
 function isWorkflow(){return currentKind==="workflow" && !!curWorkflow();}
 function conversationTokens(list){return (list||[]).reduce((n,m)=>n+(m.usage?(m.usage.prompt||0)+(m.usage.completion||0):0),0);}
 function refreshHeader(){
-  const used=conversationTokens(messages),usedText=used?" · "+formatTokens(used)+" tokens":"";
+  const tech=store.appearance.tech,used=tech?conversationTokens(messages):0,usedText=used?" · "+formatTokens(used)+" tokens":"";
   const item=isWorkflow()?curWorkflow():isGroup()?curGroup():curAgent();
   document.body.dataset.mood=isWorkflow()?"workflow":isGroup()?(isRoleplayGroup(curGroup())?"fiction":"social"):"work";
   $("#moodBtn").hidden=!(!isWorkflow()&&!isGroup()&&curAgent()?.moods);
@@ -317,7 +318,9 @@ function refreshHeader(){
     const a=curAgent();
     $("#hAgent").textContent=shownName(a);
     const p=providerFor(a);
-    $("#hSub").textContent=(a.provider&&p.id?p.name+" · ":"")+(a.model||p.model||store.model)+(a.think&&a.think!=="off"?" · thinking "+a.think:" · temp "+a.temp)+usedText;
+    const full=String(a.fullName||"").trim(),texting=a.style==="texting";
+    $("#hSub").textContent=tech?(a.provider&&p.id?p.name+" · ":"")+(a.model||p.model||store.model)+(a.think&&a.think!=="off"?" · thinking "+a.think:" · temp "+a.temp)+usedText
+      :[full&&full!==shownName(a)?full:"",texting?"Texting":""].filter(Boolean).join(" · ")||"Tap for model and settings";
     $("#input").placeholder="Message your agent…";
   }
 }
@@ -583,6 +586,7 @@ function updateChatRow(m,d){
   }else if(d._sources){d._sources.remove();d._sources=null;d._sourcesKey=null;}
   d.className="msg "+(m.role==="user"?"user":m.error?"err":"bot");
   if(d._tinted)d.classList.add("tinted");
+  if(d._hasWho)d.classList.add("has-who");
   if(m.whisperTo)d.classList.add("whispered");
   if(m.texting)d.classList.add("texting");
   if(m.workflowStage==="synthesis"&&!m.streaming&&!m.error)d.classList.add("final");
@@ -590,7 +594,7 @@ function updateChatRow(m,d){
   const note=m.interrupted?"⚠ connection lost — reply incomplete":m.finish?"⚠ "+(FINISH_NOTES[m.finish]||m.finish):m.truncated?"⚠ "+FINISH_NOTES.length:"";
   // Time only: the day divider above already shows the date.
   const time=messageTime(m.at,m.at);
-  if(d._star){d._star.classList.toggle("on",!!m.starred);const t=m.starred?"Remove bookmark":"Bookmark message";d._star.title=t;d._star.setAttribute("aria-label",t);}
+  if(d._star){d._star.classList.toggle("on",!!m.starred);const t=m.starred?"Remove bookmark":"Bookmark message";d._star.title=t;d._star.setAttribute("aria-label",t);const l=d._star.querySelector(".act-label");if(l)l.textContent=m.starred?"Remove bookmark":"Bookmark";}
   const bond=m.bond?'<span class="bond" title="'+esc(bondLabel(m.bond.level))+'">❤ '+m.bond.level+(m.bond.change?'<i class="'+(m.bond.change>0?"up":"down")+'">'+(m.bond.change>0?"+":"")+m.bond.change+'</i>':"")+'</span>':"";
   const whisperName=m.whisperTo&&isGroup()?memberLabel(curGroup(),agentById(m.whisperTo)||{name:"one character"}):"";
   const meta=(m.whisperTo?'<span class="whisper-tag">🤫 '+(m.role==="user"?"to ":"")+esc(whisperName)+' only</span>':"")+(m.proactive?'<span class="reach-tag" title="Messaged you first">💌 first</span>':"")+(m.rewritten?'<span class="rewrite-tag" title="Rewritten: '+esc(m.rewritten)+'">✎ '+esc(String(m.rewritten).replace(/\.$/,"").slice(0,28))+'</span>':"")+(m.starred?'<span class="star-mark" title="Bookmarked">★</span>':"")+bond+(time?'<span>'+time+'</span>':"")+(note?'<span class="w">'+esc(note)+'</span>':"")+
@@ -696,7 +700,7 @@ function whoLabel(m){
   else if(m.agentName)name=m.agentName;
   else return null;
   const el=document.createElement("div");el.className=cls;
-  el.innerHTML='<span class="av">'+avatarInner(agentById(m.agentId)||{emoji:m.agentEmoji})+'</span><span class="who-name">'+esc(name)+'</span>'+(sub?'<span class="who-sub">'+esc(sub)+'</span>':"");
+  el.innerHTML='<span class="av">'+avatarInner(agentById(m.agentId)||{emoji:m.agentEmoji})+'</span><span class="who-text"><span class="who-name">'+esc(name)+'</span>'+(sub?'<span class="who-sub">'+esc(sub)+'</span>':"")+'</span>';
   return el;
 }
 function actionButton(name,title,onclick,extraClass){
@@ -707,7 +711,7 @@ function createChatRow(m){
     const d=document.createElement("div");d._message=m;
     d.className="msg "+(m.role==="user"?"user":m.error?"err":"bot");
     if(m.workflowStage==="synthesis"&&!m.streaming&&!m.error)d.classList.add("final");
-    const who=whoLabel(m);if(who)d.appendChild(who);
+    const who=whoLabel(m);if(who){d.appendChild(who);d._hasWho=true;}
     const tint=m.role==="assistant"&&!m.workflowRoleName&&(m.agentId||!isGroup())?characterColor(m.agentId?agentById(m.agentId):curAgent(),isGroup()):null;
     if(tint){d.style.setProperty("--char-d",tint[0]);d.style.setProperty("--char-l",tint[1]);d._tinted=true;}
     d._body=document.createElement("div");d._body.className="msg-body";
@@ -745,13 +749,23 @@ function createChatRow(m){
         const regenerate=actionButton("regen","Regenerate reply (uses API)",()=>regenerateMessage(m));regenerate.disabled=!!controller||!!m.streaming;actions.appendChild(regenerate);
         const rewrite=actionButton("wand","Rewrite with an instruction (uses API)",()=>openRewrite(m));rewrite.disabled=!!controller||!!m.streaming;actions.appendChild(rewrite);
       }
-      d._star=actionButton("star","Bookmark message",()=>toggleBookmark(m),"act-star");actions.appendChild(d._star);
-      const pin=actionButton("pin","Add to story memory",()=>pinToMemory(m),"act-pin");actions.appendChild(pin);
-      const edit=actionButton("pencil","Edit message",()=>openMessageEditor(m));edit.disabled=!!controller||!!m.streaming;actions.appendChild(edit);
-      const remove=actionButton("trash","Delete message",()=>deleteMessage(m));remove.disabled=!!controller||!!m.streaming;actions.appendChild(remove);
+      const bot=m.role==="assistant",extra=bot?document.createElement("div"):actions;
+      if(bot){extra.className="act-more";extra.hidden=true;const speak=actions.querySelector(".act-speak");if(speak)extra.appendChild(speak);}
+      d._star=actionButton("star","Bookmark message",()=>toggleBookmark(m),"act-star");extra.appendChild(d._star);
+      const pin=actionButton("pin","Add to story memory",()=>pinToMemory(m),"act-pin");extra.appendChild(pin);
+      const edit=actionButton("pencil","Edit message",()=>openMessageEditor(m));edit.disabled=!!controller||!!m.streaming;extra.appendChild(edit);
+      const remove=actionButton("trash","Delete message",()=>deleteMessage(m),"act-del");remove.disabled=!!controller||!!m.streaming;extra.appendChild(remove);
+      if(bot){
+        const labels={"act-speak":"Read aloud","act-star":"Bookmark","act-pin":"Add to memory","act-del":"Delete"};
+        for(const b of extra.querySelectorAll("button")){const key=Object.keys(labels).find(k=>b.classList.contains(k));const span=document.createElement("span");span.className="act-label";span.textContent=key?labels[key]:"Edit";b.appendChild(span);}
+        d._moreBtn=actionButton("dots","More actions",()=>{const open=extra.hidden;extra.hidden=!open;d._moreBtn.setAttribute("aria-expanded",String(open));},"act-dots");
+        d._moreBtn.setAttribute("aria-expanded","false");d._extra=extra;
+      }
     }
     for(const button of actions.querySelectorAll("button")){button.dataset.chatAction="true";button.dataset.limitDisabled=String(button.title==="Previous message version"&&(m.versionIndex||0)===0||button.title==="Next message version"&&(m.versionIndex||0)===m.versions.length-1);}
-    d._copy=messageCopyButton(m);actions.appendChild(d._copy);d.appendChild(actions);
+    d._copy=messageCopyButton(m);actions.appendChild(d._copy);
+    if(d._moreBtn){actions.append(d._moreBtn,d._extra);}
+    d.appendChild(actions);
     return d;
 }
 function renderWorkflowUi(){
@@ -957,7 +971,7 @@ function renderWorkflows(){
 function isSceneCharacter(a){
   return !(currentKind==="agent"&&currentId===a.id)&&store.raw("ds_conv_"+a.id)===null&&groups.some(g=>isRoleplayGroup(g)&&(g.members||[]).includes(a.id));
 }
-let showCharacters=false;
+let showCharacters=false,showUnused=false;
 function renderAgents(){
   renderWorkflows();
   drawerSection($("#groupList"),"group",groups,"No groups yet. Use + for a new group, or Library for a ready-made scene.",
@@ -965,7 +979,16 @@ function renderAgents(){
     selectGroup,openGroupEditor);
   const searching=!!drawerQuery.trim(),characters=searching?[]:agents.filter(isSceneCharacter);
   const regular=agents.filter(a=>!characters.includes(a));
-  drawerSection($("#agentList"),"agent",regular,"No agents yet.",()=>"Start a chat",selectAgent,openEditor);
+  const pins=store.pins,unused=searching?[]:regular.filter(x=>!(currentKind==="agent"&&x.id===currentId)&&!pins.includes(x.id)&&!chatPreview(x.id));
+  const used=unused.length>1?regular.filter(x=>!unused.includes(x)):regular;
+  drawerSection($("#agentList"),"agent",used,"No agents yet.",()=>"Start a chat",selectAgent,openEditor);
+  if(used!==regular){
+    const more=document.createElement("button");more.type="button";more.className="more-agents";more.setAttribute("aria-expanded",String(showUnused));
+    more.innerHTML='<span class="av">'+icon("dots")+'</span><span class="grow">More agents · '+unused.length+'</span>'+icon(showUnused?"chevL":"chevR");
+    more.onclick=()=>{showUnused=!showUnused;renderAgents();};
+    $("#agentList").appendChild(more);
+    if(showUnused){const list=document.createElement("div");$("#agentList").appendChild(list);drawerSection(list,"agent",unused,"",()=>"Start a chat",selectAgent,openEditor);}
+  }
   const wrap=$("#characterList");wrap.innerHTML="";
   if(characters.length){
     const toggle=document.createElement("button");toggle.type="button";toggle.className="chars-toggle";toggle.setAttribute("aria-expanded",String(showCharacters));
@@ -1719,6 +1742,12 @@ function applyAppearance(){
   root.style.setProperty("--msg-size",a.size+"px");
   if(FONT_STACKS[a.font])root.style.setProperty("--msg-font",FONT_STACKS[a.font]);else root.style.removeProperty("--msg-font");
   root.dataset.density=a.density;document.body.classList.toggle("bubbles",a.bubbles);
+  const light=themeIsLight();
+  if(light)delete root.dataset.dark;else root.dataset.dark=a.dark;
+  if(!light)for(const [k,v] of Object.entries(darkBubbleVars(a.dark)))root.style.setProperty(k,v);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",light?"#f5f6fa":(DARK_STYLES[a.dark]||DARK_STYLES.charcoal).bg);
+  document.body.classList.toggle("show-tech",a.tech);
+  if(typeof refreshHeader==="function"&&typeof currentId!=="undefined"&&currentId)try{refreshHeader();}catch(e){}
 }
 function renderAppearanceControls(){
   const a=store.appearance;
@@ -1728,7 +1757,10 @@ function renderAppearanceControls(){
   }).join("");
   $("#accentRow").querySelectorAll(".swatch").forEach(b=>b.onclick=()=>{store.appearance={...store.appearance,accent:b.dataset.accent};applyAppearance();renderAppearanceControls();});
   $("#textSize").value=String(a.size);$("#msgFont").value=a.font;$("#density").value=a.density;$("#bubbles").checked=a.bubbles;
+  $("#darkStyle").value=a.dark;$("#showTech").checked=a.tech;
 }
+$("#darkStyle").onchange=e=>{store.appearance={...store.appearance,dark:e.target.value};applyAppearance();};
+$("#showTech").onchange=e=>{store.appearance={...store.appearance,tech:e.target.checked};applyAppearance();};
 for(const [id,key,cast] of [["#textSize","size",Number],["#msgFont","font",String],["#density","density",String]])
   $(id).onchange=e=>{store.appearance={...store.appearance,[key]:cast(e.target.value)};applyAppearance();};
 $("#bubbles").onchange=e=>{store.appearance={...store.appearance,bubbles:e.target.checked};applyAppearance();};

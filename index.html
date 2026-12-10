@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-192.png" />
 <meta name="color-scheme" content="dark light" />
 <title>DeepSeek Agents</title>
-<link rel="stylesheet" href="styles.css?v=20261210f" />
+<link rel="stylesheet" href="styles.css?v=20261210g" />
 </head>
 <body>
   <header>
@@ -25,7 +25,6 @@
     </div>
     <button class="icon-btn" id="moodBtn" type="button" aria-label="Moods" title="Moods" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
     <button class="icon-btn" id="chatMenuBtn" type="button" aria-label="Chat options" title="Chat options: download, duplicate, clear"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg></button>
-    <button class="icon-btn" id="setBtn" aria-label="Settings" title="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
   </header>
   <div class="find-bar" id="findBar" hidden>
     <input class="field" id="findInput" type="search" placeholder="Find in this chat" autocomplete="off" enterkeyhint="search" aria-label="Find in this chat" />
@@ -75,11 +74,11 @@
     <button id="ideasBtn" type="button" aria-label="Ideas: three suggested replies"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Ideas</span></button>
     <button id="whisperBtn" type="button" aria-label="Whisper to one character" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg><span>Whisper</span></button>
   </div>
-  <div class="composer">
+  <div class="composer"><div class="composer-pill">
     <button id="toolsBtn" type="button" aria-label="More: photo, web search, write my reply" aria-expanded="false" aria-controls="composerTools"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <textarea id="input" rows="1" placeholder="Message your agent…" enterkeyhint="send"></textarea>
     <button class="send" id="sendBtn" aria-label="Send message"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
-  </div>
+  </div></div>
 
   <div class="status" id="toast" role="status" aria-live="polite"></div>
 
@@ -88,9 +87,9 @@
 
   <!-- Agents drawer -->
   <aside class="sheet drawer" id="drawer" aria-label="Chats">
-    <h3><span class="grow">Chats</span><button class="icon-btn close-drawer" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>
+    <h3><span class="grow">Chats</span><button class="icon-btn" id="setBtn" type="button" aria-label="Settings" title="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="icon-btn close-drawer" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>
     <div class="drawer-tools">
-      <input class="field" id="drawerSearch" type="search" placeholder="Search…" aria-label="Search names and messages" autocomplete="off" />
+      <input class="field" id="drawerSearch" type="search" placeholder="Search chats" aria-label="Search names and messages" autocomplete="off" />
       <select class="field" id="drawerSort" aria-label="Sort">
         <option value="manual">Manual</option>
         <option value="recent">Recent</option>
@@ -173,6 +172,15 @@
         <option value="light">Light</option>
       </select>
 
+      <label for="darkStyle">Dark style</label>
+      <select class="field" id="darkStyle">
+        <option value="charcoal">Charcoal</option>
+        <option value="amoled">AMOLED black</option>
+        <option value="warm">Warm ink</option>
+        <option value="midnight">Midnight (original)</option>
+      </select>
+      <div class="hint">Used whenever the theme is dark.</div>
+
       <label>Accent colour</label>
       <div class="swatch-row" id="accentRow" role="group" aria-label="Accent colour"></div>
       <div class="appearance-grid">
@@ -184,6 +192,7 @@
       <label for="density">Message spacing</label>
       <select class="field" id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select>
       <label class="toggle-row"><input id="bubbles" type="checkbox" /> <span>Show AI replies in bubbles</span></label>
+      <label class="toggle-row"><input id="showTech" type="checkbox" /> <span>Show technical details (model, tokens)</span></label>
       <div class="hint" style="margin-top:-6px">Chat backgrounds: ⋯ → Chat background in any chat.</div>
 
       <label for="ctxLimit">History sent to the AI</label>
@@ -875,7 +884,7 @@
     </div>
   </section>
 
-<script src="core.js?v=20261210f"></script>
-<script src="app.js?v=20261210f"></script>
+<script src="core.js?v=20261210g"></script>
+<script src="app.js?v=20261210g"></script>
 </body>
 </html>

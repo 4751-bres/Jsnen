@@ -4,9 +4,9 @@ const {loadCore,source}=require('./source');
 const core=loadCore();
 
 test('appearance settings are validated with safe defaults',()=>{
-  assert.deepEqual({...core.normalizeAppearance(null)},{accent:'blue',size:16,font:'system',density:'comfortable',bubbles:false});
-  assert.deepEqual({...core.normalizeAppearance({accent:'rose',size:'20',font:'serif',density:'compact',bubbles:1})},{accent:'rose',size:20,font:'serif',density:'compact',bubbles:true});
-  assert.deepEqual({...core.normalizeAppearance({accent:'toString',size:99,font:'constructor'})},{accent:'blue',size:16,font:'system',density:'comfortable',bubbles:false});
+  assert.deepEqual({...core.normalizeAppearance(null)},{accent:'blue',size:16,font:'system',density:'comfortable',bubbles:false,dark:'charcoal',tech:false});
+  assert.deepEqual({...core.normalizeAppearance({accent:'rose',size:'20',font:'serif',density:'compact',bubbles:1})},{accent:'rose',size:20,font:'serif',density:'compact',bubbles:true,dark:'charcoal',tech:false});
+  assert.deepEqual({...core.normalizeAppearance({accent:'toString',size:99,font:'constructor'})},{accent:'blue',size:16,font:'system',density:'comfortable',bubbles:false,dark:'charcoal',tech:false});
 });
 test('accent palettes swap colours per theme and blue keeps the defaults',()=>{
   assert.deepEqual({...core.accentVars('blue',false)},{});
@@ -35,4 +35,24 @@ test('character colours: chosen colour wins, groups get a stable automatic one',
   const one=core.characterColor({id:'nadia-1'},true),again=core.characterColor({id:'nadia-1'},true);
   assert.deepEqual([...one],[...again]);assert.equal(one.length,2);
   assert.equal(core.characterColor({id:'a',color:'nope'},false),null);
+});
+
+test('dark styles are validated and tint the user bubble outside Midnight',()=>{
+  assert.equal(core.normalizeAppearance({dark:'amoled'}).dark,'amoled');
+  assert.equal(core.normalizeAppearance({dark:'warm',tech:1}).tech,true);
+  assert.equal(core.normalizeAppearance({dark:'constructor'}).dark,'charcoal');
+  assert.deepEqual({...core.darkBubbleVars('midnight')},{});
+  assert.deepEqual({...core.darkBubbleVars('nope')},{});
+  assert.match(core.darkBubbleVars('charcoal')['--bubble-user'],/color-mix\(in srgb,var\(--accent\) 22%,var\(--surface-3\)\)/);
+});
+test('refreshed layout: one composer pill, settings in the drawer, quiet reply row',()=>{
+  const {read}=require('./source');const page=read('index.html'),app=read('app.js'),css=read('styles.css');
+  assert.match(page,/<div class="composer-pill">[\s\S]*id="input"[\s\S]*id="sendBtn"[\s\S]*<\/div>\s*<\/div>/);
+  assert.match(page,/<aside class="sheet drawer"[\s\S]*id="setBtn"[\s\S]*<\/aside>/);
+  assert.doesNotMatch(page.split('<aside class="sheet drawer"')[0],/id="setBtn"/);
+  assert.match(page,/id="darkStyle"/);
+  assert.match(page,/id="showTech"/);
+  assert.match(app,/act-more/);
+  assert.match(css,/body:not\(\.show-tech\) \.reply-meta \.tok\{display:none\}/);
+  assert.match(css,/:root\[data-dark="amoled"\]\{/);
 });

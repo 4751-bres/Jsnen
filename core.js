@@ -1064,13 +1064,21 @@ function accentVars(name,light){
   return {"--accent":accent,"--accent-fill":fill,"--accent-soft":soft,"--bubble-user":bubble,"--bubble-user-text":bubbleText,"--mark":soft};
 }
 const TEXT_SIZES=[14,16,18,20,22];
+// Dark styles: Charcoal (default), AMOLED black, Warm ink, or the original Midnight. bg also colours the phone's status bar.
+const DARK_STYLES={charcoal:{name:"Charcoal",bg:"#141414"},amoled:{name:"AMOLED black",bg:"#000000"},warm:{name:"Warm ink",bg:"#17130f"},midnight:{name:"Midnight (original)",bg:"#0b0f17"}};
+// Outside Midnight the user's bubble is a soft mix of the accent and the surface, so it matches the chosen style.
+function darkBubbleVars(style){
+  if(!Object.prototype.hasOwnProperty.call(DARK_STYLES,style)||style==="midnight")return {};
+  return {"--bubble-user":"color-mix(in srgb,var(--accent) "+(style==="warm"?14:22)+"%,var(--surface-3))","--bubble-user-text":"var(--text)"};
+}
 const FONT_STACKS={system:"",serif:'"Iowan Old Style","Palatino Linotype",Palatino,"Noto Serif",Georgia,serif',mono:'ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace'};
 function normalizeAppearance(raw){
   const a=raw&&typeof raw==="object"?raw:{};
   return {accent:Object.prototype.hasOwnProperty.call(ACCENT_PALETTES,a.accent)?a.accent:"blue",
     size:TEXT_SIZES.includes(Number(a.size))?Number(a.size):16,
     font:Object.prototype.hasOwnProperty.call(FONT_STACKS,a.font)?a.font:"system",
-    density:a.density==="compact"?"compact":"comfortable",bubbles:!!a.bubbles};
+    density:a.density==="compact"?"compact":"comfortable",bubbles:!!a.bubbles,
+    dark:Object.prototype.hasOwnProperty.call(DARK_STYLES,a.dark)?a.dark:"charcoal",tech:!!a.tech};
 }
 const BG_PRESETS={
   dusk:{name:"Dusk",css:"linear-gradient(160deg,#2b1d4e 0%,#5b2a5e 45%,#c0587e 80%,#f0a07a 100%)"},
