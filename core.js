@@ -2119,3 +2119,11 @@ function oocMessages(input,question){
       direction&&"AUTHOR'S DIRECTIONS:\n"+direction,"RECENT STORY:\n"+(turns||"(nothing yet)"),"QUESTION:\n"+String(question||"").trim()].filter(Boolean).join("\n\n")}];
 }
 /* ooc-core:end */
+/* app-version-core:start */
+// The version shown in Settings is the ?v= stamp on app.js (YYYYMMDD + a letter per update that day),
+// which every shipped change raises. "20261210e" → "2026.12.10e".
+function appVersionLabel(stamp){
+  const m=String(stamp||"").match(/^(\d{4})(\d{2})(\d{2})([a-z]*)$/);
+  return m?m[1]+"."+m[2]+"."+m[3]+m[4]:String(stamp||"");
+}
+/* app-version-core:end */

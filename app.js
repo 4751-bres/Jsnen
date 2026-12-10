@@ -2546,6 +2546,9 @@ $("#themeSelect").onchange=e=>{applyTheme(e.target.value);try{localStorage.setIt
 // These two save as soon as they change, like the switches around them.
 $("#ctxLimit").addEventListener("change",()=>{store.ctxLimit=Number($("#ctxLimit").value)||0;toast("Saved");});
 $("#ctxSummary").addEventListener("change",()=>{store.ctxSummary=$("#ctxSummary").checked;toast("Saved");});
+// App version: read from this page's own app.js?v= stamp, so it changes with every update.
+function appVersion(){const s=[...document.scripts].map(x=>x.src).find(src=>/app\.js\?v=/.test(src));return s?appVersionLabel(new URL(s).searchParams.get("v")):"";}
+$("#appVersion").textContent=appVersion()||"–";
 $("#setBtn").onclick=()=>{renderProviderList();$("#syncSummary").textContent=syncPrefs.ready?"Set up · tap to upload or get chats":"Not set up";renderAppearanceControls();try{$("#themeSelect").value=localStorage.getItem("ds_theme")||"";}catch(e){}refreshStorageInfo();$("#keyStatus").textContent="";$("#ctxLimit").value=String(store.ctxLimit);$("#ctxSummary").checked=store.ctxSummary;$("#apiKey").value=store.k;$("#exaKey").value=store.exaKey;$("#baseUrl").value=store.base;$("#defModel").value=store.model;refreshConnPill();closeAll();openSheet("#settings");};
 $("#saveSettings").onclick=()=>{
   store.k=$("#apiKey").value.trim();
