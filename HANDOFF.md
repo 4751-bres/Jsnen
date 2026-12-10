@@ -7,7 +7,7 @@ Read this first, then continue the work. It describes the project as of 2026-12-
 - **What it is:** a personal, phone-first PWA for chatting with custom AI agents, roleplay group chats and multi-agent workflows. The owner is the only user and mostly uses it for long roleplay stories on their phone.
 - **Repo and branch:** `4751-bres/Jsnen`, branch `claude/deepseek-api-agents-pjh5x7`. Work directly on this branch.
 - **Live site:** https://4751-bres.github.io/Jsnen/. GitHub Pages serves the branch root, about a minute after a push.
-- **Live asset version:** `?v=20261210i`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
+- **Live asset version:** `?v=20261210j`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
 - **Tests:** 334 of 334 pass (`node --test tests/*.test.js`, about 4 seconds).
 - **Open bugs:** none reported. Nothing is half-finished.
 
@@ -138,3 +138,9 @@ Nothing is required. Open ideas, none started:
 - Replies with a speaker line get `.has-who` (kept in `updateChatRow` via `d._hasWho`): a grid with the avatar in a left column.
 - Reply row: regenerate, rewrite, copy, then ⋯ (`.act-dots`) toggling `.act-more` with labelled Read aloud, Bookmark, Add to memory, Edit, Delete. User messages keep all icons inline.
 - Composer markup is `.composer > .composer-pill`. Settings (`#setBtn`) moved into the Chats drawer header. Agents with no chat, not pinned and not open fold under "More agents" (`showUnused`).
+
+## New-device password (2026.12.10j)
+
+- `GATE_CODE` in `core.js` (`gate-core`) holds `gate1:<salt>:<PBKDF2 hash>`; empty = off. The owner makes the code in Settings → New-device password and sends only the code.
+- `GATE_OPEN` at the very top of `app.js` decides before anything is stored: browsers with existing data (`ds_agents`, `ds_key`, …) or `ds_gate_ok` pass; a new browser gets `ds_gate_wait` so its first-run data never counts. It stops bots and casual visitors, not someone reading the public source.
+- `<meta name="robots" content="noindex, nofollow">` keeps the app out of search engines (a robots.txt under /Jsnen/ would be ignored).

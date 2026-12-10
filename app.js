@@ -1,5 +1,13 @@
 "use strict";
 const $ = s => document.querySelector(s);
+// New-device password: decided before the app writes anything, so a new browser's first-run data doesn't count.
+const GATE_OPEN=(()=>{
+  try{
+    const gate=gateConfig(),keys=Object.keys(localStorage);
+    if(gateOpenFor(keys,gate)){if(gate)localStorage.setItem("ds_gate_ok","1");return true;}
+    localStorage.setItem("ds_gate_wait","1");return false;
+  }catch(e){return true;}
+})();
 // Line icons (24px grid, stroke = currentColor); styled by svg.i in styles.css.
 const ICONS={
   clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -1572,6 +1580,33 @@ function fitToViewport(){
 }
 applyDeviceProfile();
 $("#deviceSelect").value=devicePref();
+// New-device password screen and the Settings helper that makes the code.
+if(!GATE_OPEN){
+  document.body.classList.add("gated");$("#gateScreen").hidden=false;setTimeout(()=>$("#gatePass").focus(),300);
+  let fails=0,waitUntil=0;
+  $("#gateForm").onsubmit=async e=>{
+    e.preventDefault();
+    if(Date.now()<waitUntil){$("#gateMsg").textContent="Too many tries. Wait a moment.";return;}
+    $("#gateGo").disabled=true;$("#gateMsg").textContent="";
+    const ok=await gatePasses($("#gatePass").value,gateConfig()).catch(()=>false);
+    $("#gateGo").disabled=false;
+    if(ok){try{localStorage.setItem("ds_gate_ok","1");localStorage.removeItem("ds_gate_wait");}catch(err){}location.reload();return;}
+    fails++;if(fails>=5){waitUntil=Date.now()+30000;fails=0;}
+    $("#gatePass").value="";$("#gateMsg").textContent=Date.now()<waitUntil?"Too many tries. Wait 30 seconds.":"Wrong password.";
+  };
+}
+$("#gateStatus").textContent=gateConfig()?"On. New phones and browsers ask for the password once; this one is remembered.":"Off. New phones and browsers open the app without a password.";
+$("#gateMake").onclick=()=>{$("#gateNew").value=$("#gateNew2").value="";$("#gateOut").hidden=true;closeAll();openSheet("#gateSheet");};
+$("#gateMakeGo").onclick=async()=>{
+  const p=$("#gateNew").value;
+  if(p.length<8){toast("Use at least 8 characters, ideally a few words.");return;}
+  if(p!==$("#gateNew2").value){toast("The two passwords don't match.");return;}
+  $("#gateMakeGo").disabled=true;
+  try{$("#gateCode").value=await makeGateCode(p);$("#gateOut").hidden=false;$("#gateNew").value=$("#gateNew2").value="";}
+  catch(e){toast("This browser can't make the code.");}
+  $("#gateMakeGo").disabled=false;
+};
+$("#gateCopy").onclick=async()=>{toast(await copyMessageText($("#gateCode").value)?"Code copied":"Select the code and copy it.");};
 $("#deviceSelect").onchange=e=>{
   try{localStorage.setItem("ds_device",e.target.value);}catch(err){}
   applyDeviceProfile();toast("Saved for this phone. Reload the page to apply it fully.");

@@ -979,3 +979,9 @@ body.hide-speak .act-more .act-speak{display:none}
 .more-agents .grow{flex:1}
 .more-agents:hover{background:var(--surface-2)}
 .more-agents>svg{width:18px;height:18px}
+/* New-device password */
+body.gated>*:not(#gateScreen){display:none!important}
+.gate-screen{z-index:1001}
+.gate-note{margin:0;max-width:320px;color:var(--text-2);font-size:15px;line-height:1.5}
+.gate-form{display:flex;flex-direction:column;gap:10px;width:min(320px,100%);margin-top:6px}
+.gate-form .btn{min-height:48px}

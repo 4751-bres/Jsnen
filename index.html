@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="theme-color" content="#0b0f17" />
+<meta name="robots" content="noindex, nofollow" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -13,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-192.png" />
 <meta name="color-scheme" content="dark light" />
 <title>DeepSeek Agents</title>
-<link rel="stylesheet" href="styles.css?v=20261210i" />
+<link rel="stylesheet" href="styles.css?v=20261210j" />
 </head>
 <body>
   <header>
@@ -53,6 +54,16 @@
     </div>
   </div>
 
+  <div class="lock-screen gate-screen" id="gateScreen" hidden role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+    <img src="icon-192.png" alt="" width="64" height="64" />
+    <h2 id="gateTitle">Private app</h2>
+    <p class="gate-note">Enter the password to use it on this device. You'll only be asked once here.</p>
+    <form class="gate-form" id="gateForm">
+      <input class="field" id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" />
+      <button class="btn primary" type="submit" id="gateGo">Unlock</button>
+    </form>
+    <div class="lock-msg" id="gateMsg" aria-live="polite"></div>
+  </div>
   <div class="lock-screen" id="lockScreen" hidden role="dialog" aria-modal="true" aria-labelledby="lockTitle">
     <img src="icon-192.png" alt="" width="64" height="64" />
     <h2 id="lockTitle">Enter your PIN</h2>
@@ -109,6 +120,25 @@
     </div>
   </aside>
 
+  <!-- New-device password code -->
+  <section class="sheet bottom" id="gateSheet" aria-label="New-device password">
+    <h3><span class="grow">New-device password</span><button class="icon-btn" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>
+    <div class="body">
+      <div class="hint" style="margin-top:0">Pick a password for new phones and browsers. This phone turns it into a code; only the code is sent, never the password. Devices that already use the app are never asked.</div>
+      <label for="gateNew">Password</label>
+      <input class="field" id="gateNew" type="password" autocomplete="new-password" />
+      <label for="gateNew2">Repeat it</label>
+      <input class="field" id="gateNew2" type="password" autocomplete="new-password" />
+      <button class="btn primary" type="button" id="gateMakeGo" style="margin-top:14px;width:100%">Make code</button>
+      <div id="gateOut" hidden>
+        <label for="gateCode">Your code</label>
+        <textarea class="field" id="gateCode" rows="3" readonly></textarea>
+        <button class="btn" type="button" id="gateCopy" style="margin-top:10px;width:100%">Copy code</button>
+        <div class="hint">Send this code to Claude to turn the password on. Use a long password (a few words): the code is public, so a short one could be guessed.</div>
+      </div>
+    </div>
+  </section>
+
   <!-- Settings sheet -->
   <section class="sheet bottom" id="settings">
     <h3><span class="grow">Settings</span><span class="pill" id="connPill">not set</span><button class="icon-btn" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>
@@ -149,6 +179,9 @@
         <select class="field" id="lockAfter"><option value="0">Immediately</option><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">1 hour</option></select>
       </div>
       <div class="hint" style="margin-top:-2px">Keeps your chats private from people around you. Notifications then say only "New reply". The PIN is stored as a hash in this browser and is never in backups.</div>
+      <label>New-device password</label>
+      <button class="btn" type="button" id="gateMake">Make a password code</button>
+      <div class="hint" id="gateStatus">Off. New phones and browsers open the app without a password.</div>
       <label class="toggle-row"><input id="matureDefault" type="checkbox" checked /> <span>Mature content on by default (I'm an adult) 🔞</span></label>
       <div class="hint" style="margin-top:-6px">Every agent, roleplay group and imported card gets mature mode and mature moods, with no extra confirmations. The app adds no content limits; all characters are adults. DeepSeek's own service rules still apply on its side.</div>
       <label class="toggle-row"><input id="recapOn" type="checkbox" checked /> <span>"Previously…" recap when I come back</span></label>
@@ -884,7 +917,7 @@
     </div>
   </section>
 
-<script src="core.js?v=20261210i"></script>
-<script src="app.js?v=20261210i"></script>
+<script src="core.js?v=20261210j"></script>
+<script src="app.js?v=20261210j"></script>
 </body>
 </html>

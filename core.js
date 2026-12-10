@@ -2074,6 +2074,39 @@ function toggleNoteLine(note,line){
   return (lines.includes(t)?lines.filter(l=>l!==t):[...lines,t]).join("\n");
 }
 /* director-presets-core:end */
+/* gate-core:start */
+// New-device password. GATE_CODE holds only a salted PBKDF2 hash ("gate1:<salt>:<hash>"), made in Settings on the
+// owner's phone; the password itself is never stored. Empty = no gate. Devices that already have app data, or that
+// entered the password once, are never asked.
+const GATE_CODE="";
+const GATE_ITER=210000;
+function b64(bytes){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s);}
+function parseGateCode(code){
+  const m=/^gate1:([A-Za-z0-9+/]{22}==):([A-Za-z0-9+/]{43}=)$/.exec(String(code||"").trim());
+  return m?{salt:m[1],hash:m[2],iter:GATE_ITER}:null;
+}
+function gateConfig(){return parseGateCode(GATE_CODE);}
+async function gateHash(pass,salt,iter){
+  const raw=Uint8Array.from(atob(salt),ch=>ch.charCodeAt(0));
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(String(pass)),"PBKDF2",false,["deriveBits"]);
+  return b64(new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:raw,iterations:iter||GATE_ITER,hash:"SHA-256"},key,256)));
+}
+async function makeGateCode(pass,saltBytes){
+  const salt=b64(saltBytes||crypto.getRandomValues(new Uint8Array(16)));
+  return "gate1:"+salt+":"+await gateHash(pass,salt,GATE_ITER);
+}
+async function gatePasses(pass,gate){return !gate||(await gateHash(pass,gate.salt,gate.iter))===gate.hash;}
+// A browser that already holds the owner's data counts as known. "Waiting" marks a new browser that has not
+// unlocked yet, so the data the app creates on its first run doesn't count.
+function gateOpenFor(keys,gate){
+  if(!gate)return true;
+  const list=[...keys];
+  if(list.includes("ds_gate_ok"))return true;
+  if(list.includes("ds_gate_wait"))return false;
+  return list.some(k=>/^ds_(key|agents|groups|providers|appearance|cur|conv_.+)$/.test(k));
+}
+/* gate-core:end */
+
 /* banned-core:start */
 // Banned phrases: words the user never wants in a reply. One per line (or comma separated); a trailing *
 // catches every form ("smirk*" = smirk, smirks, smirked, smirking).
