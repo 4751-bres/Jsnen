@@ -62,3 +62,8 @@ test('with the keyboard up, drags where nothing scrolls do not move the page',()
   assert.match(app,/function canScrollFrom\(el\)/);
   assert.match(app,/document\.addEventListener\("touchmove",e=>\{[\s\S]{0,200}classList\.contains\("typing"\)[\s\S]{0,120}if\(!canScrollFrom\(e\.target\)\)e\.preventDefault\(\);[\s\S]{0,10}\},\{passive:false\}\);/);
 });
+
+test('labelled actions under ... keep their width when a reply has versions',()=>{
+  const {read}=require('./source');
+  assert.match(read('styles.css'),/\.msg \.msg-actions\.has-versions \.act-more \.copy-msg\{width:auto;/);
+});
