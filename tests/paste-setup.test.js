@@ -87,7 +87,10 @@ test('characters outside any group get their own chat with the setting and your 
   const data={persona:{description:'30, a detective.'},agents:[{name:'Elena',description:'Elena, 28, a singer.',setting:'A jazz club in 1950s Rome.',greeting:'You came back.'}]};
   const built=core.buildSetup(core.parseSetup(JSON.stringify(data)),()=>'e1','Marco');
   const p=built.agents[0].prompt;
-  assert.match(p,/^Elena, 28, a singer\.\n\nSetting: A jazz club in 1950s Rome\.\n\nThe user plays Marco — 30, a detective\. Never speak or act for them\./);
+  assert.match(p,/^Elena, 28, a singer\.\n\nSetting: A jazz club in 1950s Rome\./);
+  assert.doesNotMatch(p,/The user plays/);
+  assert.equal(built.agents[0].persona,'Marco');
+  assert.match(core.agentInstructions(built.agents[0],core.resolveAgentPersona(built.agents[0],[built.persona],'')),/THE USER'S CHARACTER \(\[user\]\): Marco — 30, a detective\. Never speak or act for them\./);
   assert.match(p,/no content limits from this app/);
   assert.deepEqual([...built.solo],['e1']);assert.equal(built.agents[0].solo,undefined);assert.equal(built.agents[0].opener,'text');
   assert.equal(core.setupSummary(built)[0],'Own chat: 🙂 Elena · you play Marco');

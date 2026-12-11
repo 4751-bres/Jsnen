@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-192.png" />
 <meta name="color-scheme" content="dark light" />
 <title>DeepSeek Agents</title>
-<link rel="stylesheet" href="styles.css?v=20261211h" />
+<link rel="stylesheet" href="styles.css?v=20261211i" />
 </head>
 <body>
   <header>
@@ -166,6 +166,11 @@
       <div id="providerList"></div>
       <button class="btn" id="addProvider" type="button" style="width:100%;margin-top:8px">＋ Add provider</button>
       <div class="hint">OpenRouter, OpenAI, Gemini, Groq, Mistral, xAI, or any OpenAI-compatible server (Ollama, LM Studio). Choose a provider per agent in its editor. Keys stay in this browser and are never included in backups.</div>
+
+      <label>My personas</label>
+      <div id="personaList"></div>
+      <button class="btn" id="addPersona" type="button" style="width:100%;margin-top:8px">＋ Add persona</button>
+      <div class="hint">Your own characters, kept separate from every agent's prompt so switching or editing a persona updates cleanly. Pick a default here, or choose one per agent or group.</div>
 
       <label>Message buttons</label>
       <label class="toggle-row"><input id="showSpeak" type="checkbox" checked /> <span>Read aloud 🔊</span></label>
@@ -741,6 +746,13 @@
       <textarea class="field" id="edPrompt" placeholder="Who they are, how they speak, what they know, and any rules for their replies."></textarea>
       <label for="edUnknown">What they don't know</label>
       <textarea class="field" id="edUnknown" rows="2" placeholder="Optional: secrets, hidden lore, or facts this character must not know until revealed in the story."></textarea>
+      <label for="edPersona">Your persona in this chat</label>
+      <select class="field" id="edPersona"></select>
+      <div id="edCustomPersona" hidden>
+        <input class="field" id="edPersonaName" placeholder="Your character name" autocomplete="off" style="margin-top:8px" />
+        <textarea class="field" id="edPersonaDesc" rows="2" placeholder="Age, look, role, and how you relate to this character" style="margin-top:8px"></textarea>
+      </div>
+      <div class="hint" style="margin-top:4px">Kept separate from the character sheet. Manage your saved personas in Settings.</div>
       <div id="edProviderRow">
         <label for="edProvider">Provider</label>
         <select class="field" id="edProvider"></select>
@@ -925,7 +937,25 @@
     </div>
   </section>
 
-<script src="core.js?v=20261211h"></script>
-<script src="app.js?v=20261211h"></script>
+  <!-- Persona editor sheet -->
+  <section class="sheet bottom" id="personaSheet" aria-label="Persona">
+    <h3><span class="grow" id="psTitle">New persona</span><button class="icon-btn" type="button" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>
+    <div class="body">
+      <div class="hint" style="margin-top:0">Saved in your persona stack (syncs across devices). Editing it updates every chat using it.</div>
+      <label for="psName">Name</label>
+      <input class="field" id="psName" placeholder="e.g. Stefan" autocomplete="off" />
+      <label for="psDesc">About you</label>
+      <textarea class="field" id="psDesc" rows="4" placeholder="Age, look, background, or how characters see you."></textarea>
+      <label class="toggle-row"><input id="psDefault" type="checkbox" /> <span>Use as default persona</span></label>
+      <div class="hint" style="margin-top:-6px">Applies to chats set to "Default persona". Utility agents (Coder, Setup Builder, etc.) stay on None unless you change them.</div>
+    </div>
+    <div class="foot">
+      <button class="btn danger" id="psDelete" type="button" hidden>Delete</button>
+      <button class="btn primary" id="psSave" type="button" style="flex:1">Save</button>
+    </div>
+  </section>
+
+<script src="core.js?v=20261211i"></script>
+<script src="app.js?v=20261211i"></script>
 </body>
 </html>

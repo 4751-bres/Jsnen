@@ -7,8 +7,8 @@ Read this first, then continue the work. It describes the project as of 2026-12-
 - **What it is:** a personal, phone-first PWA for chatting with custom AI agents, roleplay group chats and multi-agent workflows. The owner is the only user and mostly uses it for long roleplay stories on their phone.
 - **Repo and branch:** `4751-bres/Jsnen`, branch `claude/deepseek-api-agents-pjh5x7`. Work directly on this branch.
 - **Live site:** https://4751-bres.github.io/Jsnen/. GitHub Pages serves the branch root, about a minute after a push.
-- **Live asset version:** `?v=20261211e`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
-- **Tests:** 354 of 354 pass (`node --test tests/*.test.js`, about 4 seconds).
+- **Live asset version:** `?v=20261211i`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
+- **Tests:** 362 of 362 pass (`node --test tests/*.test.js`, about 4 seconds).
 - **Open bugs:** none reported. Nothing is half-finished.
 
 ## How to work with the owner
@@ -152,4 +152,11 @@ Nothing is required. Open ideas, none started:
 
 ## Setup Builder agent (2026.12.11e)
 
-- Built-in `SETUP_BUILDER_AGENT` (`id: "builtin-setup-builder"`, emoji 🧩, name "Setup Builder", `think: "low"`, `moods: false`, fixed text greeting) in `app.js`, added to `DEFAULT_AGENTS` and installed once for existing browsers via `ds_setup_builder_v1`. Sits under "More agents" until chatted with; writes ready-to-paste `deepseek-agents-setup` JSON blocks for Paste a setup (including `shortName`, `fullName`, `pairBonds`, and all 8 character colors).
+- Built-in `SETUP_BUILDER_AGENT` (`id: "builtin-setup-builder"`, emoji 🧩, name "Setup Builder", `think: "low"`, `moods: false`, `persona: "none"`, fixed text greeting) in `app.js`, added to `DEFAULT_AGENTS` and installed once for existing browsers via `ds_setup_builder_v1` (with `ds_setup_builder_v2` refreshing untouched prompts). Sits under "More agents" until chatted with; writes ready-to-paste `deepseek-agents-setup` JSON blocks for Paste a setup (plain `Speech:` / `Goals:` labels, situational voice across emotional states, 4–5 char-only example lines, `unknown` blind spots, `greetings` array, `shortName`, `fullName`, `pairBonds`, and all 8 character colors).
+
+## Roleplay upgrades & Separate Personas (2026.12.11f–i)
+
+- **What they don't know (`agent.unknown`, `#edUnknown`, `20261211f`):** Optional blind-spots field in the agent editor and Paste a setup (`unknown` / `doesNotKnow` / `blindSpots`). Sent via `unknownBlock()` in single chats and group chats so characters don't leak secrets or hidden lore.
+- **Swipeable opening greetings + Blank start (`20261211g`):** `cardToChat()`, `buildSetup()`, and Agent editor (`#edAltGreetings`, separated by `---`) keep all greetings on `agent.greetings`. Opening messages use `greetingMessage()` with `versions` for every greeting plus a final `{content:"", blankStart:true}` slide; `swipeAction()` stops at the last slide without regenerating, and sending on Blank start drops the placeholder cleanly.
+- **Spoken dialogue colour (`appearance.dialogueColor`, `#dialogueRow`, `20261211h`):** Off + 6 dark/light-tuned colours in Settings → Appearance with a live preview. `md()` wraps straight and curly quoted speech in `.dlg` (tinted on AI replies only, leaving code and links untouched).
+- **Separate Personas (`ds_personas` + `ds_default_persona`, `#personaList`, `#personaSheet`, `#edPersona`, `20261211i`):** Manage your stack of saved personas in Settings with a Default toggle (syncs via `isSyncKey`). Agents store `agent.persona` separately (`undefined` = default, `"none"`, saved persona name, or custom `{name, description}`) and `buildSetup()` / `cardToChat()` no longer glue persona text into `agent.prompt`. `resolveAgentPersona()` feeds `agentInstructions()`, Draft my reply, Ideas, Continuity/Ask about it, and old-message retrieval. Utility built-in agents default to `persona: "none"`.

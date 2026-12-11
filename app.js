@@ -60,6 +60,7 @@ const store = {
   get ctxSummary(){return localStorage.getItem("ds_ctx_summary")==="1"}, set ctxSummary(v){localStorage.setItem("ds_ctx_summary",v?"1":"0")},
   get pins(){try{return JSON.parse(localStorage.getItem("ds_pins"))||[]}catch(e){return []}}, set pins(v){localStorage.setItem("ds_pins",JSON.stringify(v))},
   get personas(){try{const p=JSON.parse(localStorage.getItem("ds_personas"));return Array.isArray(p)?p:[]}catch(e){return []}}, set personas(v){localStorage.setItem("ds_personas",JSON.stringify(v))},
+  get defaultPersona(){return localStorage.getItem("ds_default_persona")||""}, set defaultPersona(v){if(v)localStorage.setItem("ds_default_persona",v);else localStorage.removeItem("ds_default_persona")},
   get notifyReplies(){return localStorage.getItem("ds_notify")==="1"}, set notifyReplies(v){localStorage.setItem("ds_notify",v?"1":"0")},
   get autoSpeak(){return localStorage.getItem("ds_auto_speak")==="1"}, set autoSpeak(v){localStorage.setItem("ds_auto_speak",v?"1":"0")},
   get showSpeak(){return localStorage.getItem("ds_show_speak")!=="0"}, set showSpeak(v){localStorage.setItem("ds_show_speak",v?"1":"0")},
@@ -156,15 +157,15 @@ const SETUP_BUILDER_AGENT = {
     "WRITING QUALITY:\n- For roleplay characters, write a concrete 180-380 word description using clean labelled paragraphs (plain labels, no XML tags): Opening (name, age as a number, nationality/background, current situation), Look (hair, eyes, clothes, one physical habit/tell), Personality (4-6 sharp traits plus a contradiction/weakness), Goals (what they want right now and what is at stake), You and them (shared history with \"you\" and what is unresolved), Other people (side characters with names and one line each), and Speech (how their voice shifts across states — e.g. relaxed vs. stressed, angry, or scared — followed by 4-5 character-only example lines in single quotes, never writing lines for the user).\n- Use the \"unknown\" field for secrets, hidden lore, or twists the character must not know until revealed in the story, so they never leak meta-knowledge.\n- Write an 80-160 word greeting starting mid-moment with sensory details and spoken dialogue, ending on something the user has to answer, without speaking, acting, or assuming details for the user. Add 3-6 concrete memory lines and keyword-triggered world info for places, rules, side characters, and secrets.\n- For helper/utility bots (tutor, coach, coder, editor, etc.), keep the prompt crisp and practical instead of forcing roleplay sections, set an appropriate temp/think, and omit persona/group/unknown unless requested.",
     "CHECKLIST BEFORE REPLYING: one ```json block with \"app\":\"deepseek-agents-setup\" and \"version\":1; every agent has name and description; every group member key matches an agent key; zero \\\" anywhere inside text."
   ].join("\n\n"),
-  model:"deepseek-flash",temp:0.7,think:"low",moods:false,opener:"text",
+  model:"deepseek-flash",temp:0.7,think:"low",moods:false,persona:"none",opener:"text",
   greeting:"Describe the character, group, or helper bot you want — a single sentence or all the details. I'll reply with one ready-to-paste setup block you can copy straight into Paste a setup (Library → Paste a setup, or the clipboard button under Single agents)."
 };
 const DEFAULT_AGENTS = [
-  {id:uid(),emoji:"💬",name:"General Assistant",prompt:"You are a helpful, friendly assistant. Answer clearly and concisely.",model:"deepseek-flash",temp:1.0,think:"off"},
-  {id:uid(),emoji:"👨‍💻",name:"Coder",prompt:"You are a senior software engineer. Give correct, runnable code with brief explanations. Prefer modern idioms.",model:"deepseek-flash",temp:0.0,think:"high"},
-  {id:uid(),emoji:"🧠",name:"Deep Reasoner",prompt:"Think step by step and reason carefully before answering hard problems in math, logic, and analysis.",model:"deepseek-flash",temp:0.6,think:"high"},
-  {id:uid(),emoji:"✍️",name:"Writer",prompt:"You are a skilled writer and editor. Improve clarity, tone, and flow. Offer options when useful.",model:"deepseek-flash",temp:1.3,think:"off"},
-  {id:uid(),emoji:"🌍",name:"Translator",prompt:"You are an expert translator. Detect the language and translate accurately, preserving tone. If asked, explain nuances.",model:"deepseek-flash",temp:0.3,think:"off"},
+  {id:uid(),emoji:"💬",name:"General Assistant",prompt:"You are a helpful, friendly assistant. Answer clearly and concisely.",model:"deepseek-flash",temp:1.0,think:"off",persona:"none"},
+  {id:uid(),emoji:"👨‍💻",name:"Coder",prompt:"You are a senior software engineer. Give correct, runnable code with brief explanations. Prefer modern idioms.",model:"deepseek-flash",temp:0.0,think:"high",persona:"none"},
+  {id:uid(),emoji:"🧠",name:"Deep Reasoner",prompt:"Think step by step and reason carefully before answering hard problems in math, logic, and analysis.",model:"deepseek-flash",temp:0.6,think:"high",persona:"none"},
+  {id:uid(),emoji:"✍️",name:"Writer",prompt:"You are a skilled writer and editor. Improve clarity, tone, and flow. Offer options when useful.",model:"deepseek-flash",temp:1.3,think:"off",persona:"none"},
+  {id:uid(),emoji:"🌍",name:"Translator",prompt:"You are an expert translator. Detect the language and translate accurately, preserving tone. If asked, explain nuances.",model:"deepseek-flash",temp:0.3,think:"off",persona:"none"},
   {...THERAPIST_AGENT},
   {...FRIEND_AGENT},
   {...SETUP_BUILDER_AGENT},
@@ -1064,6 +1065,7 @@ function openEditor(id){
   const a=id?agents.find(x=>x.id===id):{emoji:"🤖",name:"",prompt:"",model:"",temp:1.0,think:NEW_AGENT_MIN_THINK,matureMoods:matureDefault(),opener:"ai"};
   $("#edTitle").textContent=id?"Edit agent":"New agent";$("#edExportCard").hidden=!id;
   $("#edEmoji").value=a.emoji;$("#edName").value=a.name;$("#edShortName").value=a.shortName||"";$("#edFullName").value=a.fullName||"";$("#edPrompt").value=a.prompt;$("#edUnknown").value=a.unknown||"";
+  if(typeof fillAgentPersonaSelect==="function")fillAgentPersonaSelect(a.persona);
   $("#edModel").value=a.model;$("#edThink").value=a.think||"off";$("#edHistory").value=a.historyLimit??"";editingAvatar=a.avatar||null;renderEditorAvatar();$("#edMoods").checked=!!a.moods;$("#edWebSearch").checked=!!a.webSearch;editingColor=a.color||"";renderColorRow();$("#edThoughts").checked=!!a.thoughts;$("#edOpener").value=openerMode(a);$("#edGreeting").value=a.greeting||"";$("#edAltGreetings").value=agentGreetings(a).slice(1).join("\n---\n");$("#edGreetingRow").hidden=openerMode(a)!=="text";$("#edInitiative").value=a.initiative||"off";$("#edBond").checked=!!a.bond;fillProviderSelect(a.provider||"");$("#edMemory").value=(a.memory||[]).join("\n");fillVoiceSelect(a.voice||"");$("#edMatureMoods").checked=!!a.matureMoods;$("#edMaxTokens").value=a.maxTokens??"";$("#edLenMin").value=a.lenMin??"";$("#edStyle").value=a.style==="texting"?"texting":"";$("#edLenMax").value=a.lenMax??"";
   const offOption=$("#edThink").querySelector('option[value="off"]');offOption.disabled=offOption.hidden=!id;
   $("#edTemp").value=a.temp;$("#tempVal").textContent=Number(a.temp).toFixed(1);syncTempState();
@@ -1105,9 +1107,37 @@ function editorGreetings(){
   const all=[...new Set([primary,...alts].filter(Boolean))].slice(0,12);
   return {greeting:all[0]||undefined,greetings:all.length>1?all:undefined};
 }
+function fillAgentPersonaSelect(value){
+  const sel=$("#edPersona");if(!sel)return;
+  const personas=store.personas,def=store.defaultPersona;
+  sel.innerHTML='<option value="">Default persona'+(def?' ('+esc(def)+')':' (none set)')+'</option>'+
+    '<option value="none">None (do not send a persona)</option>'+
+    personas.map(p=>'<option value="saved:'+esc(p.name)+'">'+esc(p.name)+'</option>').join("")+
+    '<option value="custom">Custom for this chat…</option>';
+  $("#edPersonaName").value="";$("#edPersonaDesc").value="";
+  if(value==="none"){sel.value="none";}
+  else if(typeof value==="string"&&value.trim()){
+    const match=personaByName(value);
+    if(match)sel.value="saved:"+match.name;
+    else{sel.value="custom";$("#edPersonaName").value=value.trim();}
+  }else if(value&&typeof value==="object"&&(value.name||value.description)){
+    sel.value="custom";$("#edPersonaName").value=value.name||"";$("#edPersonaDesc").value=value.description||"";
+  }else sel.value="";
+  $("#edCustomPersona").hidden=sel.value!=="custom";
+}
+function editorPersona(){
+  const sel=$("#edPersona");if(!sel)return undefined;
+  const v=sel.value;
+  if(!v)return undefined;
+  if(v==="none")return "none";
+  if(v.startsWith("saved:"))return v.slice(6);
+  const name=$("#edPersonaName").value.trim(),description=$("#edPersonaDesc").value.trim();
+  return name||description?{name,description}:undefined;
+}
+if($("#edPersona"))$("#edPersona").onchange=()=>{$("#edCustomPersona").hidden=$("#edPersona").value!=="custom";};
 $("#saveAgent").onclick=()=>{
   const name=$("#edName").value.trim()||"Agent",g=typeof editorGreetings==="function"?editorGreetings():{greeting:$("#edGreeting").value.trim()||undefined};
-  const data={emoji:$("#edEmoji").value.trim(),name,shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,prompt:$("#edPrompt").value.trim(),unknown:$("#edUnknown").value.trim()||undefined,
+  const data={emoji:$("#edEmoji").value.trim(),name,shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,prompt:$("#edPrompt").value.trim(),unknown:$("#edUnknown").value.trim()||undefined,persona:typeof editorPersona==="function"?editorPersona():undefined,
     model:$("#edModel").value.trim(),temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),style:$("#edStyle").value==="texting"?"texting":undefined,lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:g.greeting,greetings:g.greetings,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
   if(editingId){Object.assign(agents.find(a=>a.id===editingId),data);}
   else{const a={id:uid(),...data,think:newAgentThink(data.think)};agents.push(a);currentKind="agent";currentId=a.id;store.kind="agent";store.cur=a.id;}
@@ -1116,7 +1146,7 @@ $("#saveAgent").onclick=()=>{
 $("#dupAgent").onclick=()=>{
   // duplicate using the current form values, so any edits carry into the copy
   const g=typeof editorGreetings==="function"?editorGreetings():{greeting:$("#edGreeting").value.trim()||undefined},data={emoji:$("#edEmoji").value.trim(),name:($("#edName").value.trim()||"Agent")+" copy",shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,
-    prompt:$("#edPrompt").value.trim(),unknown:$("#edUnknown").value.trim()||undefined,model:$("#edModel").value.trim(),
+    prompt:$("#edPrompt").value.trim(),unknown:$("#edUnknown").value.trim()||undefined,persona:typeof editorPersona==="function"?editorPersona():undefined,model:$("#edModel").value.trim(),
     temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),style:$("#edStyle").value==="texting"?"texting":undefined,lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:g.greeting,greetings:g.greetings,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
   const a={id:uid(),...data,think:newAgentThink(data.think)};agents.push(a);store.agents=agents;
   currentKind="agent";currentId=a.id;store.kind="agent";store.cur=a.id;
@@ -1314,13 +1344,72 @@ function pinToMemory(m){
 }
 const memoryLines=value=>String(value||"").split("\n").map(s=>s.trim()).filter(Boolean);
 
-/* ---------- Personas: your own characters, saved once and reused in any scene ---------- */
+/* ---------- Personas: your own characters, saved once in Settings and reused in any chat or scene ---------- */
 function personaByName(name){const key=String(name||"").trim().toLowerCase();return key?store.personas.find(p=>p.name.toLowerCase()===key):null;}
+function activePersonaFor(agent){
+  if(isGroup()&&isRoleplayGroup(curGroup()))return curGroup().roleplay.user;
+  const target=agent||(!isGroup()&&!isWorkflow()?curAgent():null);
+  return target&&typeof resolveAgentPersona==="function"?resolveAgentPersona(target,store.personas,store.defaultPersona):null;
+}
+function renderPersonaList(){
+  const list=$("#personaList");if(!list)return;
+  const personas=store.personas,def=store.defaultPersona.toLowerCase();
+  list.innerHTML=personas.length?"":'<div class="hint" style="margin:0">No saved personas yet. Add your character once and reuse it in any chat.</div>';
+  for(const p of personas){
+    const isDef=def&&p.name.toLowerCase()===def;
+    const row=document.createElement("div");row.className="provider-row";
+    row.innerHTML='<div class="provider-meta"><b>'+esc(p.name)+(isDef?' <span class="pill" style="margin-left:4px">default</span>':'')+'</b><small>'+esc(p.description||"No description yet")+'</small></div>'+
+      '<button class="btn" type="button">Edit</button>';
+    row.querySelector("button").onclick=()=>openPersonaSheet(p.name);
+    list.appendChild(row);
+  }
+}
+let editingPersonaName=null;
+function openPersonaSheet(name){
+  const p=name?personaByName(name):null;editingPersonaName=p?p.name:null;
+  $("#psTitle").textContent=p?"Edit persona":"New persona";
+  $("#psName").value=p?p.name:"";$("#psDesc").value=p?p.description:"";
+  $("#psDefault").checked=!!(p&&store.defaultPersona.toLowerCase()===p.name.toLowerCase());
+  $("#psDelete").hidden=!p;
+  closeAll();openSheet("#personaSheet");setTimeout(()=>$("#psName").focus(),200);
+}
+if($("#addPersona"))$("#addPersona").onclick=()=>openPersonaSheet(null);
+if($("#psSave"))$("#psSave").onclick=()=>{
+  const name=$("#psName").value.trim(),description=$("#psDesc").value.trim();
+  if(!name){toast("Enter a name for your persona");$("#psName").focus();return;}
+  const oldKey=(editingPersonaName||"").toLowerCase(),newKey=name.toLowerCase();
+  const others=store.personas.filter(p=>{const k=p.name.toLowerCase();return k!==oldKey&&k!==newKey;});
+  try{
+    store.personas=[...others,{name,description}].sort((a,b)=>a.name.localeCompare(b.name));
+    if(editingPersonaName&&oldKey!==newKey){
+      let touched=false;
+      agents=agents.map(a=>{if(typeof a.persona==="string"&&a.persona.toLowerCase()===oldKey){touched=true;return {...a,persona:name};}return a;});
+      if(touched)store.agents=agents;
+    }
+    if($("#psDefault").checked)store.defaultPersona=name;
+    else if(oldKey&&store.defaultPersona.toLowerCase()===oldKey)store.defaultPersona="";
+  }catch(e){toast("Could not save the persona.");return;}
+  renderPersonaChoices();renderPersonaList();closeAll();$("#setBtn").click();toast(name+" saved");
+};
+if($("#psDelete"))$("#psDelete").onclick=()=>{
+  if(!editingPersonaName)return;
+  const target=editingPersonaName;
+  if(!confirm("Delete persona “"+target+"”? Chats using it will fall back to your default persona."))return;
+  try{
+    store.personas=store.personas.filter(p=>p.name.toLowerCase()!==target.toLowerCase());
+    if(store.defaultPersona.toLowerCase()===target.toLowerCase())store.defaultPersona="";
+    let touched=false;
+    agents=agents.map(a=>{if(typeof a.persona==="string"&&a.persona.toLowerCase()===target.toLowerCase()){touched=true;const copy={...a};delete copy.persona;return copy;}return a;});
+    if(touched)store.agents=agents;
+  }catch(e){toast("Could not delete the persona.");return;}
+  renderPersonaChoices();renderPersonaList();closeAll();$("#setBtn").click();toast(target+" deleted");
+};
 function renderPersonaChoices(){
   const personas=store.personas;
   $("#personaNames").innerHTML=personas.map(p=>'<option value="'+esc(p.name)+'"></option>').join("");
   const select=$("#grPersona");
   select.innerHTML='<option value="">'+(personas.length?"Choose a saved persona…":"No saved personas yet")+'</option>'+personas.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+'</option>').join("");
+  renderPersonaList();
 }
 $("#grPersona").onchange=e=>{
   const p=personaByName(e.target.value);if(!p)return;
@@ -2527,7 +2616,7 @@ $("#rwBanGo").onclick=()=>{
 /* ---------- Continuity check: one request compares the recent story with memory, world info and the cast ---------- */
 let continuityRunning=false;
 function continuityInput(options={}){
-  const owner=memoryOwner(),group=isGroup()?curGroup():null,rp=group&&isRoleplayGroup(group)?group.roleplay:null;
+  const owner=memoryOwner(),group=isGroup()?curGroup():null,rp=group&&isRoleplayGroup(group)?group.roleplay:null,soloPersona=!group?activePersonaFor():null;
   const cast=group?groupMembers(group).map(a=>{const c=rp?roleplayCharacter(group,a):null;return (c?.name||a.name)+": "+String(c?.description||a.prompt||"").slice(0,1500);}).join("\n\n")
     :curAgent().name+": "+String(curAgent().prompt||"").slice(0,3000);
   const shared=options.shared?(owner?.memoryLinks||[]).flatMap(id=>{const other=agents.find(a=>a.id===id)||groups.find(g=>g.id===id);return other?[...(other.memory||[]),...learnedMemoryEntries(store.conv(id),null).map(e=>e.fact)].map(f=>"("+shownName(other)+") "+f):[];}):[];
@@ -2536,15 +2625,17 @@ function continuityInput(options={}){
   const lore=books.flatMap(b=>b.entries||[]).map(e=>(e.name?e.name+": ":"")+e.content);
   const nameOf=id=>{const a=agentById(id);return a?(group?memberLabel(group,a):a.name):"";};
   const members=group?groupMembers(group).map(a=>a.id):[];
+  const userName=rp?.user?.name||soloPersona?.name||"User";
   const turns=messages.filter(isContextMessage).slice(-(options.turns||30)).map(m=>{
-    const who=m.role==="user"?(rp?.user?.name||"User"):(m.characterName||m.agentName||curAgent()?.name||"Character");
+    const who=m.role==="user"?userName:(m.characterName||m.agentName||curAgent()?.name||"Character");
     // Who could know this line: a whisper is between two people; a scene line only reached those present.
     const missing=group&&!m.whisperTo&&Array.isArray(m.seenBy)?members.filter(id=>!m.seenBy.includes(id)):[];
     const note=m.whisperTo?" (whispered privately; only "+(m.role==="user"?nameOf(m.whisperTo):(rp?.user?.name||"the user"))+" heard it)"
       :missing.length?" (witnessed only by: "+(m.seenBy.map(nameOf).filter(Boolean).join(", ")||"nobody else")+")":"";
     return who+note+": "+messageText(m.content).slice(0,900)+(options.thoughts&&m.thoughts?"\n("+who+"'s private thoughts: "+String(m.thoughts).slice(0,400)+")":"");
   }).join("\n\n");
-  return {characters:cast,user:rp?rp.user.name+" — "+(rp.user.description||""):"",facts,lore,turns};
+  const userInfo=rp?rp.user.name+" — "+(rp.user.description||""):soloPersona?(soloPersona.name||"User")+(soloPersona.description?" — "+soloPersona.description:""):"";
+  return {characters:cast,user:userInfo,facts,lore,turns};
 }
 function addFactToMemory(fact){
   const owner=memoryOwner();if(!owner||!fact)return false;
@@ -2691,7 +2782,7 @@ $("#ctxSummary").addEventListener("change",()=>{store.ctxSummary=$("#ctxSummary"
 // App version: read from this page's own app.js?v= stamp, so it changes with every update.
 function appVersion(){const s=[...document.scripts].map(x=>x.src).find(src=>/app\.js\?v=/.test(src));return s?appVersionLabel(new URL(s).searchParams.get("v")):"";}
 $("#appVersion").textContent=appVersion()||"–";
-$("#setBtn").onclick=()=>{renderProviderList();$("#syncSummary").textContent=syncPrefs.ready?"Set up · tap to upload or get chats":"Not set up";renderAppearanceControls();try{$("#themeSelect").value=localStorage.getItem("ds_theme")||"";}catch(e){}refreshStorageInfo();$("#keyStatus").textContent="";$("#ctxLimit").value=String(store.ctxLimit);$("#ctxSummary").checked=store.ctxSummary;$("#apiKey").value=store.k;$("#exaKey").value=store.exaKey;$("#baseUrl").value=store.base;$("#defModel").value=store.model;refreshConnPill();closeAll();openSheet("#settings");};
+$("#setBtn").onclick=()=>{renderProviderList();renderPersonaList();$("#syncSummary").textContent=syncPrefs.ready?"Set up · tap to upload or get chats":"Not set up";renderAppearanceControls();try{$("#themeSelect").value=localStorage.getItem("ds_theme")||"";}catch(e){}refreshStorageInfo();$("#keyStatus").textContent="";$("#ctxLimit").value=String(store.ctxLimit);$("#ctxSummary").checked=store.ctxSummary;$("#apiKey").value=store.k;$("#exaKey").value=store.exaKey;$("#baseUrl").value=store.base;$("#defModel").value=store.model;refreshConnPill();closeAll();openSheet("#settings");};
 $("#saveSettings").onclick=()=>{
   store.k=$("#apiKey").value.trim();
   store.exaKey=$("#exaKey").value.trim();renderWebBtn();
@@ -2841,7 +2932,7 @@ async function draftMyReply(){
   if(!anyProviderReady()){toast("Add your API key in Settings");$("#setBtn").click();return;}
   const usable=messages.filter(isContextMessage);
   if(!usable.length){toast("Start the conversation first, then I can draft your replies.");return;}
-  const persona=isGroup()&&isRoleplayGroup(curGroup())?curGroup().roleplay.user:null;
+  const persona=activePersonaFor();
   const name=persona?.name||"the user",other=isGroup()?"":curAgent().name;
   const transcript=usable.slice(-40).map(m=>"["+(m.role==="user"?name:(m.characterName||m.agentName||other||"Assistant"))+"]: "+messageText(m.content)).join("\n\n");
   const idea=input.value.trim();
@@ -2936,7 +3027,7 @@ async function suggestIdeas(){
   if(!anyProviderReady()){toast("Add your API key in Settings");$("#setBtn").click();return;}
   const usable=messages.filter(isContextMessage);
   if(!usable.length){toast("Start the conversation first, then ask for ideas.");return;}
-  const persona=isGroup()&&isRoleplayGroup(curGroup())?curGroup().roleplay.user:null;
+  const persona=activePersonaFor();
   const name=persona?.name||"the user",other=isGroup()?"":curAgent().name;
   const transcript=usable.slice(-30).map(m=>"["+(m.role==="user"?name:(m.characterName||m.agentName||other||"Assistant"))+"]: "+messageText(historyText(m)||m.content)).join("\n\n");
   const row=$("#ideaRow");row.hidden=false;document.body.classList.add("ideas-open");row.innerHTML='<span class="typing-dots"><i></i><i></i><i></i><span>Thinking of ideas…</span></span>';
@@ -3045,7 +3136,7 @@ function withRetrievedHistory(apiMessages,agent){
   const latestUsers=visible.filter(m=>m.role==="user").slice(-2);
   const query=(latestUsers.length?latestUsers:visible.slice(-3)).map(m=>messageText(m.content)).join("\n");
   const found=retrieveOldMessages(messages,query,limit,isGroup()?responder.id:undefined);
-  const userName=isGroup()&&isRoleplayGroup(curGroup())?curGroup().roleplay.user.name:"User";
+  const userName=activePersonaFor(responder)?.name||"User";
   const block=retrievedHistoryBlock(found,userName,responder.name);
   return block?[...apiMessages,{role:"system",content:block}]:apiMessages;
 }
@@ -3071,7 +3162,8 @@ function buildApiMessages(agent,options={}){
     return buildGroupApiMessages(curGroup(),agent,messages,{...options,mood:null,memory:typeof memoryFor==="function"?memoryFor(agent):""});
   }
   const memory=typeof memoryFor==="function"?memoryFor(agent):"";
-  const instructions=agentInstructions(agent)+(memory?"\n\n"+memory:"");
+  const persona=typeof activePersonaFor==="function"?activePersonaFor(agent):null;
+  const instructions=agentInstructions(agent,persona)+(memory?"\n\n"+memory:"");
   const grounded=groundSystem(instructions,messages);
   if(grounded) sys.push({role:"system",content:grounded});
   const hist=messages.filter(m=>(m.role==="user"||m.role==="assistant")&&isContextMessage(m)).map(m=>({role:m.role,content:speakerContent(m.role==="user"?"user":"char",m.role==="user"?(typeof fileText==="function"?fileText(m.content,m.files):m.content):historyText(m),m.role==="user"?m.images:undefined)}));

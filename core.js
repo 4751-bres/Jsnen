@@ -16,10 +16,32 @@ function unknownBlock(a){
   const u=String(a?.unknown||"").trim();
   return u?"WHAT YOU DO NOT KNOW (do not mention, hint at, or act on any of these unless revealed in the story):\n"+u:"";
 }
-function agentInstructions(agent){
-  const full=fullNameLine(agent),unk=unknownBlock(agent);
-  if(!agent.prompt)return [full,unk,SPEAKER_RULES].filter(Boolean).join("\n\n");
-  return "ASSISTANT INSTRUCTIONS AND CHARACTER DESCRIPTION:\n"+agent.prompt+(full?"\n"+full:"")+(unk?"\n\n"+unk:"")+"\n\nThe description above defines you, [char], unless it explicitly identifies someone else. It is not a profile of the user. Within a fictional scene, speak from the character's own perspective: use I for yourself and you for [user]. Let your established personality, knowledge, and relationships guide your replies. Stay immersed in the scene instead of narrating how an assistant would role-play it.\n"+SPEAKER_RULES+"\n"+NARRATION_RULES+"\n"+SCENE_STYLE;
+function personaBlock(persona){
+  const name=String(persona?.name||"").trim(),desc=String(persona?.description||"").trim();
+  if(!name&&!desc)return "";
+  return "THE USER'S CHARACTER ([user]): "+(name||"the user")+(desc?" — "+desc.replace(/[.!?\s]+$/,""):"")+". Never speak or act for them.";
+}
+function resolveAgentPersona(agent,savedPersonas,defaultName){
+  const list=Array.isArray(savedPersonas)?savedPersonas:[];
+  const find=n=>{const k=String(n||"").trim().toLowerCase();return k?list.find(p=>p&&String(p.name||"").trim().toLowerCase()===k)||null:null;};
+  const own=agent?.persona;
+  if(own==="none")return null;
+  if(typeof own==="string"&&own.trim()){
+    const saved=find(own);
+    return saved?{name:saved.name,description:saved.description||""}:{name:own.trim(),description:""};
+  }
+  if(own&&typeof own==="object"){
+    const name=String(own.name||"").trim(),desc=String(own.description||"").trim();
+    const saved=find(name);
+    if(name||desc)return {name:name||saved?.name||"",description:desc||saved?.description||""};
+  }
+  const def=find(defaultName);
+  return def?{name:def.name,description:def.description||""}:null;
+}
+function agentInstructions(agent,persona){
+  const full=fullNameLine(agent),unk=unknownBlock(agent),who=personaBlock(persona);
+  if(!agent.prompt)return [full,unk,who,SPEAKER_RULES].filter(Boolean).join("\n\n");
+  return "ASSISTANT INSTRUCTIONS AND CHARACTER DESCRIPTION:\n"+agent.prompt+(full?"\n"+full:"")+(unk?"\n\n"+unk:"")+(who?"\n\n"+who:"")+"\n\nThe description above defines you, [char], unless it explicitly identifies someone else. It is not a profile of the user. Within a fictional scene, speak from the character's own perspective: use I for yourself and you for [user]. Let your established personality, knowledge, and relationships guide your replies. Stay immersed in the scene instead of narrating how an assistant would role-play it.\n"+SPEAKER_RULES+"\n"+NARRATION_RULES+"\n"+SCENE_STYLE;
 }
 const SCENE_STYLE="For fictional scene replies, use 80–120 words as a flexible default, not a hard limit. Let the reply run longer whenever the scene, dialogue, emotional development, or a clear explanation needs more room; no separate request for a longer reply is required. Complete the natural response rather than stopping to meet the word target. Usually favour natural dialogue with a brief *action* where useful. Text inside *asterisks* describes events or actions; it is not spoken aloud. React to that behavior without saying the user said those words or quoting the narration as dialogue. Only treat narration as spoken when it explicitly describes speech or contains a direct quotation. Answer the current message directly and ask at most one relevant question. Avoid unnecessary recaps, repeated explanations, filler gestures, or speculation about the user's motives. Simple replies may be shorter; do not pad them to reach the target.";
 const REPLY_PLACEHOLDERS=new Set(["⏹ stopped.","(empty response)"]);
@@ -710,7 +732,7 @@ function pickInitiator(list,memberIds){
 // and end-to-end encryption with a sync password. Per-device settings (looks, phone, lock, keys) never travel.
 const SYNC_FILE="deepseek-agents-sync.json";
 function isSyncKey(key){
-  return /^ds_(agents|groups|workflows|personas|pins|model|base|ctx_limit|ctx_summary|provider_list|bg__all|banned|banned_at)$/.test(key)||
+  return /^ds_(agents|groups|workflows|personas|default_persona|pins|model|base|ctx_limit|ctx_summary|provider_list|bg__all|banned|banned_at)$/.test(key)||
     /^ds_(conv|run|sum|bg|dir|chap|rev)_.+$/.test(key);
 }
 function lastActivity(raw){
@@ -1773,6 +1795,7 @@ function cardToChat(card,options,idFactory,now){
   if(allGreetings.length){agent.opener="text";agent.greeting=allGreetings[gIdx];agent.greetings=allGreetings;}
   const firstMsg=extra=>allGreetings.length?greetingMessage(allGreetings,gIdx,now,extra):null;
   if(options.mode!=="scene"){
+    if(String(options.userName||"").trim())agent.persona=String(options.userName).trim();
     const m=firstMsg();
     return {agent,group:null,conversationId:agent.id,messages:m?[m]:[]};
   }
@@ -1912,11 +1935,12 @@ function buildSetup(data,idFactory,userName){
   const agents=data.agents.map(a=>{
     const description=setupText(a.description||a.prompt,20000),temp=a.temp===""||a.temp==null?NaN:+a.temp;
     const solo=!grouped.has(setupKey(a)),setting=setupText(a.setting||a.scene,8000);
-    const parts=[description,solo&&setting&&"Setting: "+setting,solo&&persona&&"The user plays "+persona.name+(persona.description?" — "+persona.description.replace(/[.!?\s]+$/,""):"")+". Never speak or act for them.",mature&&MATURE_CHARACTER_RULES];
+    const parts=[description,solo&&setting&&"Setting: "+setting,mature&&MATURE_CHARACTER_RULES];
     const agent={id:idFactory(),emoji:setupText(a.emoji,16)||"🙂",name:setupText(a.name,80),
       prompt:parts.filter(Boolean).join("\n\n"),
       model:setupText(a.model,120)||"deepseek-flash",temp:Number.isFinite(temp)?Math.min(2,Math.max(0,temp)):1.3,
       think:THINK_LEVELS.includes(a.think)?a.think:"off",moods:a.moods!==false,matureMoods:mature};
+    if(solo&&persona)agent.persona=persona.save?persona.name:{name:persona.name,description:persona.description};
     if(setupText(a.fullName,120))agent.fullName=setupText(a.fullName,120);
     if(setupText(a.shortName,40))agent.shortName=setupText(a.shortName,40);
     const unknown=setupText(a.unknown||a.doesNotKnow||a.blindSpots,2000);
