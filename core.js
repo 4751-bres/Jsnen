@@ -24,7 +24,7 @@ const REPLY_PLACEHOLDERS=new Set(["⏹ stopped.","(empty response)"]);
 function visibleTo(m,agentId){
   return !m||(!m.whisperTo||m.whisperTo===agentId)&&(!Array.isArray(m.seenBy)||m.seenBy.includes(agentId));
 }
-function isContextMessage(m){return !!m&&!m.streaming&&!m.error&&!(m.role==="assistant"&&REPLY_PLACEHOLDERS.has(m.content))&&!!(m.content||m.images?.length);}
+function isContextMessage(m){return !!m&&!m.streaming&&!m.error&&!(m.role==="assistant"&&REPLY_PLACEHOLDERS.has(m.content))&&!!(m.content||m.images?.length||m.files?.length);}
 // DeepSeek only accepts images on Flash models; other OpenAI-compatible providers decide for themselves.
 function modelSeesImages(model){const name=String(model||"").toLowerCase();return !name.includes("deepseek")||name.includes("flash");}
 function cleanCharacterReply(text){return (text||"").replace(/^(?:\s*\[char\]\s*:\s*)+/i,"");}
@@ -82,7 +82,7 @@ function buildGroupApiMessages(group,agent,messages,options={}){
     const discussion=options.discussion?" This is an open discussion between the agents: respond directly to the other participants' latest points — build on them, question them, or disagree — and keep it brief.":"";
     const system=base+"You are \""+agent.name+"\" in a group chat with a human user and other AI agents. Messages from other participants are prefixed with their name in square brackets, e.g. \"[Coder]: ...\". Reply in your own voice as "+agent.name+". Do NOT prefix your reply with your own name."+discussion+(options.memory?"\n\n"+options.memory:"");
     const history=messages.filter(isContextMessage).filter(m=>visibleTo(m,agent.id)).map(m=>m.role==="user"
-      ?{role:"user",content:imageContent(m.content,m.images)}
+      ?{role:"user",content:imageContent((typeof fileText==="function"?fileText(m.content,m.files):m.content),m.images)}
       :m.agentId===agent.id?{role:"assistant",content:historyText(m)}
       :{role:"user",content:"["+(m.agentName||"Agent")+"]: "+historyText(m)});
     return [{role:"system",content:groundSystem(system,messages)},...history,...moodTail];
@@ -96,7 +96,7 @@ function buildGroupApiMessages(group,agent,messages,options={}){
   ].filter(Boolean).join("\n\n");
   const history=messages.filter(isContextMessage).filter(m=>visibleTo(m,agent.id)).map(m=>{
     if(m.role==="user"){
-      return {role:"user",content:speakerContent("user",m.content,m.images)};
+      return {role:"user",content:speakerContent("user",(typeof fileText==="function"?fileText(m.content,m.files):m.content),m.images)};
     }
     if(m.agentId===agent.id)return {role:"assistant",content:speakerContent("char",historyText(m))};
     return {role:"user",content:speakerContent("character: "+(m.characterName||m.agentName||"Character"),historyText(m))};
@@ -281,7 +281,7 @@ function chatToMarkdown(title,list,userName){
     if(m.role!=="user"&&m.role!=="assistant")continue;
     const who=m.role==="user"?(userName||"You"):(m.characterName||m.agentName||m.workflowRoleName||"Assistant");
     const when=m.at?" · "+new Date(m.at).toISOString().slice(0,16).replace("T"," "):"";
-    lines.push("**"+who+"**"+when,"",String(m.content||"")+(m.images?.length?"\n\n_["+m.images.length+" image"+(m.images.length===1?"":"s")+"]_":""),"");
+    lines.push("**"+who+"**"+when,"",String(m.content||"")+(m.images?.length?"\n\n_["+m.images.length+" image"+(m.images.length===1?"":"s")+"]_":"")+(m.files?.length?"\n\n_["+m.files.map(f=>f.name).join(", ")+"]_":""),"");
     if(m.sources?.length)lines.push("Sources:",...m.sources.map((s,i)=>(i+1)+". "+s.title+" — "+s.url),"");
   }
   return lines.join("\n");
@@ -403,7 +403,7 @@ function buildWorkflowMessages(workflow,run,role,agent){
   const system=[agent.prompt||"","You are the "+role.name+" role in a multi-agent workflow.",role.instruction,stageRule,"Do not prefix your answer with your role or agent name."].filter(Boolean).join("\n\n");
   const body=[
     history&&"Relevant completed conversation:\n"+history,
-    "Original task:\n"+run.task,
+    "Original task:\n"+(typeof fileText==="function"?fileText(run.task,run.files):run.task),
     prior&&"Earlier role outputs:\n"+prior,
     run.guidance&&role.stage==="synthesis"&&"User review guidance:\n"+run.guidance,
     role.stage==="critique"&&"Return the critique with concrete errors and corrections.",
@@ -879,7 +879,7 @@ function versionList(list){
 function bookmarkList(list){
   return (list||[]).map((m,index)=>({m,index})).filter(x=>x.m&&x.m.starred&&(x.m.role==="user"||x.m.role==="assistant"))
     .map(({m,index})=>({index,at:m.at||0,role:m.role,who:m.role==="user"?"":(m.characterName||m.agentName||""),
-      preview:String(m.content||"").replace(/\s+/g," ").trim().slice(0,140)||(m.images?.length?"[image]":"")}));
+      preview:String(m.content||"").replace(/\s+/g," ").trim().slice(0,140)||(m.images?.length?"[image]":m.files?.length?"["+m.files[0].name+"]":"")}));
 }
 /* bookmarks-core:end */
 /* lock-core:start */
@@ -1514,6 +1514,7 @@ function chatToText(title,list,options={}){
     out.push("",(m.at?"["+clockTime(m.at)+"] ":"")+who+":");
     if(m.content)out.push(String(m.content).replace(/\r\n/g,"\n").trim());
     if(m.images?.length)out.push("["+m.images.length+" image"+(m.images.length===1?"":"s")+"]");
+    if(m.files?.length)out.push("[file"+(m.files.length===1?"":"s")+": "+m.files.map(f=>f.name).join(", ")+"]");
     if(m.thoughts)out.push("(thoughts: "+m.thoughts+")");
     if(m.sources?.length)out.push("Sources:",...m.sources.map((s,i)=>"  ["+(i+1)+"] "+s.title+" — "+s.url));
   }
@@ -2074,6 +2075,56 @@ function toggleNoteLine(note,line){
   return (lines.includes(t)?lines.filter(l=>l!==t):[...lines,t]).join("\n");
 }
 /* director-presets-core:end */
+/* file-core:start */
+// Files: PDF (read in app.js), Word .docx and text files become plain text the models read with the message.
+const FILE_TEXT_LIMIT=150000;
+const TEXT_FILE_EXT=/\.(txt|text|md|markdown|csv|tsv|json|jsonl|xml|html?|css|scss|js|mjs|cjs|ts|tsx|jsx|py|ipynb|java|kt|swift|c|h|cpp|hpp|cs|go|rs|rb|php|lua|r|sh|bash|ps1|bat|cmd|sql|ya?ml|toml|ini|cfg|conf|env|log|srt|vtt|tex|bib|gitignore|dockerfile)$/i;
+function fileKind(name,type){
+  const n=String(name||""),t=String(type||"");
+  if(/^image\/(jpeg|png|webp|gif)$/.test(t))return "image";
+  if(/\.pdf$/i.test(n)||t==="application/pdf")return "pdf";
+  if(/\.docx$/i.test(n)||t==="application/vnd.openxmlformats-officedocument.wordprocessingml.document")return "docx";
+  if(TEXT_FILE_EXT.test(n)||/^text\//.test(t)||/(json|xml|javascript|yaml|csv|x-sh|sql)/.test(t))return "text";
+  return "other";
+}
+function looksBinary(bytes){const n=Math.min(bytes.length,4096);for(let i=0;i<n;i++)if(bytes[i]===0)return true;return false;}
+function decodeText(bytes){return new TextDecoder("utf-8").decode(bytes).replace(/^﻿/,"");}
+async function unzipEntry(bytes,wanted){
+  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let end=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){end=i;break;}
+  if(end<0)throw new Error("Not a valid Word file.");
+  let p=v.getUint32(end+16,true);const count=v.getUint16(end+10,true);
+  for(let k=0;k<count&&p+46<=bytes.length&&v.getUint32(p,true)===0x02014b50;k++){
+    const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),nameLen=v.getUint16(p+28,true),extra=v.getUint16(p+30,true),note=v.getUint16(p+32,true),local=v.getUint32(p+42,true);
+    const name=new TextDecoder().decode(bytes.subarray(p+46,p+46+nameLen));
+    if(name===wanted){
+      const start=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true),data=bytes.subarray(start,start+size);
+      if(method===0)return data;
+      if(method!==8)throw new Error("This Word file uses an unsupported compression.");
+      return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    }
+    p+=46+nameLen+extra+note;
+  }
+  throw new Error("Not a valid Word file.");
+}
+function docxXmlText(xml){
+  return String(xml).replace(/<w:tab\/>/g,"\t").replace(/<w:(br|cr)\/>/g,"\n").replace(/<\/w:p>/g,"\n").replace(/<[^>]+>/g,"")
+    .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(Number(n))).replace(/&amp;/g,"&");
+}
+async function docxToText(bytes){return docxXmlText(decodeText(await unzipEntry(bytes,"word/document.xml")));}
+function clipFileText(text){
+  const t=String(text||"").replace(/\r\n?/g,"\n").replace(/[ \t]+\n/g,"\n").replace(/\n{4,}/g,"\n\n\n").trim();
+  return t.length>FILE_TEXT_LIMIT?{text:t.slice(0,FILE_TEXT_LIMIT),truncated:true}:{text:t,truncated:false};
+}
+function fileSizeLabel(bytes){const n=Number(bytes)||0;return n<1024?n+" B":n<1048576?Math.round(n/1024)+" KB":(n/1048576).toFixed(1)+" MB";}
+// The text the model reads: the message, then each attached file between markers.
+function fileText(text,files){
+  if(!files?.length)return text;
+  const parts=files.map(f=>"<file name=\""+String(f.name||"file").replace(/"/g,"'")+"\">\n"+String(f.text||"")+(f.truncated?"\n[The file is cut off here: it was too long.]":"")+"\n</file>");
+  return [text||"Files are attached.",...parts].join("\n\n");
+}
+/* file-core:end */
+
 /* gate-core:start */
 // New-device password. GATE_CODE holds only a salted PBKDF2 hash ("gate1:<salt>:<hash>"), made in Settings on the
 // owner's phone; the password itself is never stored. Empty = no gate. Devices that already have app data, or that

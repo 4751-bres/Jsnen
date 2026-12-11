@@ -381,7 +381,7 @@ addEventListener("resize",updateChipFade);
 /* ---------- Chat rendering ---------- */
 /* message-edit-core:start */
 function editedMessage(message,text){
-  if(!text.trim()&&!message.images?.length)throw new Error("A message needs text or an image.");
+  if(!text.trim()&&!message.images?.length&&!message.files?.length)throw new Error("A message needs text, an image or a file.");
   return {...message,content:text,reasoning:"",thoughts:undefined,error:false,edited:true,usage:null,stopped:false,truncated:false,interrupted:null,finish:null,learnedMemory:undefined,pinnedMemory:undefined,memoryForAgent:undefined,memoryReviewed:undefined,memoryAuditReviewed:undefined,memoryUpdates:undefined};
 }
 function variantText(message){return {content:message.content||"",reasoning:message.reasoning||"",thoughts:message.thoughts,error:!!message.error,edited:!!message.edited,usage:message.usage||null,stopped:!!message.stopped,truncated:!!message.truncated,interrupted:message.interrupted||null,finish:message.finish||null,learnedMemory:message.learnedMemory,pinnedMemory:message.pinnedMemory,memoryForAgent:message.memoryForAgent,memoryReviewed:message.memoryReviewed,memoryAuditReviewed:message.memoryAuditReviewed,memoryUpdates:message.memoryUpdates,seenBy:message.seenBy,directed:message.directed,directedHow:message.directedHow,rewritten:message.rewritten,feelings:message.feelings};}
@@ -728,6 +728,10 @@ function createChatRow(m){
       if(!/^data:image\/(jpeg|png|webp|gif);base64,/.test(image.url||""))continue;
       const img=document.createElement("img");img.className="chat-image";img.loading="lazy";img.decoding="async";img.src=image.url;img.alt=image.name||"Attached image";d._body.appendChild(img);
     }
+    for(const f of m.files||[]){
+      const chip=document.createElement("div");chip.className="file-chip";chip.innerHTML=icon("note")+'<span class="file-meta"><b></b><small></small></span>';
+      chip.querySelector("b").textContent=f.name||"File";chip.querySelector("small").textContent=fileSizeLabel(f.size)+(f.truncated?" · cut off (too long)":"");d._body.appendChild(chip);
+    }
     d.appendChild(d._body);
     if(m.role!=="user"&&m.workflowRoleId&&currentRun&&["review","stopped"].includes(currentRun.status)&&m.runId===currentRun.id&&!m.streaming){
       const retry=document.createElement("button");retry.type="button";retry.className="retry-role";retry.innerHTML=icon("regen")+"Retry this role";
@@ -901,7 +905,7 @@ function openMessageMenu(m){
   if(isWorkflow()||!m||m.streaming)return;
   menuMessage=m;
   const isBot=m.role==="assistant",busy=!!controller;
-  $("#mmPreview").textContent=String(m.content||(m.images?.length?"[image]":"")).replace(/\s+/g," ").trim().slice(0,120);
+  $("#mmPreview").textContent=String(m.content||(m.images?.length?"[image]":m.files?.length?"["+m.files[0].name+"]":"")).replace(/\s+/g," ").trim().slice(0,120);
   $("#mmStar").querySelector("b").textContent=m.starred?"Unbookmark":"Bookmark";
   $("#mmSpeak").hidden=!isBot||!globalThis.speechSynthesis;
   $("#mmRegen").hidden=$("#mmRewrite").hidden=!isBot;
@@ -2696,16 +2700,18 @@ let pendingImages=[],readingImages=false;
 function renderAttachments(){
   const tray=$("#attachments");tray.innerHTML="";
   pendingImages.forEach((image,index)=>{
-    const item=document.createElement("div");item.className="attachment";
-    const img=document.createElement("img");img.src=image.url;img.alt=image.name;
+    const item=document.createElement("div");item.className="attachment"+(image.url?"":" file");
+    if(image.url){const img=document.createElement("img");img.src=image.url;img.alt=image.name;item.append(img);}
+    else{item.innerHTML=icon("note")+'<span class="file-meta"><b></b><small></small></span>';item.querySelector("b").textContent=image.name;item.querySelector("small").textContent=fileSizeLabel(image.size)+(image.truncated?" · cut off":"");}
     const remove=document.createElement("button");remove.type="button";remove.innerHTML=icon("x");remove.setAttribute("aria-label","Remove "+image.name);
-    remove.onclick=()=>{pendingImages.splice(index,1);renderAttachments();};item.append(img,remove);tray.append(item);
+    remove.onclick=()=>{pendingImages.splice(index,1);renderAttachments();};item.append(remove);tray.append(item);
   });
+  if(readingImages){const wait=document.createElement("div");wait.className="attachment file reading";wait.textContent="Reading…";tray.append(wait);}
   $("#attachBtn").disabled=readingImages||!!controller;
   $("#draftBtn").disabled=readingImages||!!controller;$("#draftBtn").hidden=isWorkflow();
   $("#ideasBtn").disabled=readingImages||!!controller;$("#ideasBtn").hidden=isWorkflow();
   $("#whisperBtn").hidden=!isGroup();$("#whisperBtn").disabled=readingImages||!!controller;renderWebBtn();renderDirectorBar();
-  $("#attachBtn").title="Attach images or paste a screenshot";
+  $("#attachBtn").title="Attach photos, PDFs, Word or text files";
 }
 async function prepareImage(file){
   if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type))throw new Error("Choose a JPEG, PNG, WebP, or GIF image.");
@@ -2722,17 +2728,55 @@ async function prepareImage(file){
     return {name:file.name||"Pasted image",url:data};
   }finally{URL.revokeObjectURL(url);}
 }
+// PDFs are read with Mozilla's pdf.js, loaded from jsDelivr only the first time a PDF is attached.
+const PDFJS_BASE="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/";
+let pdfjsLib=null;
+async function pdfToText(file){
+  if(!pdfjsLib){
+    try{pdfjsLib=await import(PDFJS_BASE+"pdf.min.mjs");}catch(e){throw new Error("Reading PDFs needs an internet connection the first time.");}
+    pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_BASE+"pdf.worker.min.mjs";
+  }
+  let doc;try{doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;}
+  catch(e){throw new Error(/password/i.test(e?.name||e?.message||"")?(file.name+" is password-protected."):(file.name+" could not be opened as a PDF."));}
+  const pages=[];let length=0;
+  for(let i=1;i<=doc.numPages&&length<=FILE_TEXT_LIMIT;i++){
+    const content=await(await doc.getPage(i)).getTextContent();
+    const text=content.items.map(it=>(it.str||"")+(it.hasEOL?"\n":"")).join("").trim();
+    pages.push("[Page "+i+"]\n"+text);length+=text.length;
+  }
+  const empty=pages.every(p=>!p.replace(/^\[Page \d+\]\n?/,"").trim());
+  doc.destroy?.();
+  return empty?"":pages.join("\n\n")+(pages.length<doc.numPages?"\n\n[Pages "+(pages.length+1)+"–"+doc.numPages+" were not read: too long.]":"");
+}
+async function readDocument(file){
+  const name=file.name||"File",kind=fileKind(name,file.type);
+  if(file.size>30*1024*1024)throw new Error(name+" is over 30 MB.");
+  let text;
+  if(kind==="pdf")text=await pdfToText(file);
+  else if(kind==="docx")text=await docxToText(new Uint8Array(await file.arrayBuffer()));
+  else{
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(looksBinary(bytes))throw new Error(name+": this kind of file can't be read. Use a PDF, Word (.docx) or text file.");
+    text=decodeText(bytes);
+  }
+  if(!String(text||"").trim())throw new Error(kind==="pdf"?name+" has no selectable text (it may be a scan). Send the pages as photos instead.":name+" is empty.");
+  const clip=clipFileText(text);
+  if(clip.truncated)toast(name+" is very long: only the first part was attached.");
+  return {name,size:file.size,text:clip.text,...(clip.truncated?{truncated:true}:{})};
+}
 async function addImages(files){
   if(readingImages||controller)return;
   const conversation=currentId;readingImages=true;renderAttachments();
   try{
     for(const file of files){
-      if(pendingImages.length>=4){toast("Up to 4 images per message");break;}
-      const image=await prepareImage(file);
+      const image=fileKind(file.name,file.type)==="image";
+      if(image&&pendingImages.filter(x=>x.url).length>=4){toast("Up to 4 images per message");continue;}
+      if(!image&&pendingImages.filter(x=>!x.url).length>=5){toast("Up to 5 files per message");continue;}
+      const item=image?await prepareImage(file):await readDocument(file);
       if(currentId!==conversation)break;
-      pendingImages.push(image);
+      pendingImages.push(item);renderAttachments();
     }
-  }catch(error){toast(error.message||"Could not read this image");}
+  }catch(error){toast(error.message||"Could not read this file");}
   finally{readingImages=false;$("#imageFiles").value="";renderAttachments();}
 }
 $("#attachBtn").onclick=()=>$("#imageFiles").click();
@@ -2862,14 +2906,15 @@ $("#ideasBtn").onclick=suggestIdeas;
 
 $("#imageFiles").onchange=e=>addImages(Array.from(e.target.files));
 input.addEventListener("paste",e=>{
-  const files=Array.from(e.clipboardData?.files||[]).filter(f=>f.type.startsWith("image/"));
+  const files=Array.from(e.clipboardData?.files||[]);
   if(files.length){e.preventDefault();addImages(files);}
 });
 function commitComposer(extra={}){
-  if(readingImages){toast("Wait for the images to finish loading");return false;}
+  if(readingImages){toast("Wait for the attachments to finish loading");return false;}
   const text=input.value.trim();
   if(!text&&!pendingImages.length)return false;
-  const message={role:"user",content:text,at:Date.now(),...(pendingImages.length?{images:pendingImages.slice()}:{}),...(isGroup()?{seenBy:presentIds(curGroup())}:{}),...extra};
+  const pics=pendingImages.filter(x=>x.url),docs=pendingImages.filter(x=>!x.url);
+  const message={role:"user",content:text,at:Date.now(),...(pics.length?{images:pics}:{}),...(docs.length?{files:docs}:{}),...(isGroup()?{seenBy:presentIds(curGroup())}:{}),...extra};
   try{store.saveConv(currentId,[...messages,message]);}
   catch(error){toast("Browser storage is full. Remove an attachment or clear an old chat first.");return false;}
   messages.push(message);pendingImages=[];input.value="";clearDraft();autoGrow();renderAttachments();renderChat();
@@ -2972,7 +3017,7 @@ function buildApiMessages(agent,options={}){
   const instructions=agentInstructions(agent)+(memory?"\n\n"+memory:"");
   const grounded=groundSystem(instructions,messages);
   if(grounded) sys.push({role:"system",content:grounded});
-  const hist=messages.filter(m=>(m.role==="user"||m.role==="assistant")&&isContextMessage(m)).map(m=>({role:m.role,content:speakerContent(m.role==="user"?"user":"char",m.role==="user"?m.content:historyText(m),m.role==="user"?m.images:undefined)}));
+  const hist=messages.filter(m=>(m.role==="user"||m.role==="assistant")&&isContextMessage(m)).map(m=>({role:m.role,content:speakerContent(m.role==="user"?"user":"char",m.role==="user"?(typeof fileText==="function"?fileText(m.content,m.files):m.content):historyText(m),m.role==="user"?m.images:undefined)}));
   return [...sys,...hist];
 }
 
@@ -3510,14 +3555,14 @@ async function startWorkflowRun(task){
   if(errors.length){toast(workflowErrorText[errors[0].code]||"Fix the workflow configuration");openWorkflowEditor(workflow.id);return;}
   if(!anyProviderReady()){toast("Add your API key in Settings");$("#setBtn").click();return;}
   if(currentRun&&currentRun.status!=="complete"){toast("Finish or cancel the current run first");return;}
-  const images=pendingImages.slice();
+  const images=pendingImages.filter(x=>x.url),files=pendingImages.filter(x=>!x.url);
   const incompatible=workflow.roles.find(r=>!modelSeesImages(workflowAgent(r,agents)?.model||store.model));
   if(images.length&&incompatible){toast("Set "+incompatible.name+" to deepseek-flash in its independent agent settings to use images.");openWorkflowEditor(workflow.id);return;}
   $("#reviewGuidance").value="";
   const nextRun=newRun(workflow,task,Date.now(),uid);
-  nextRun.images=images;
+  nextRun.images=images;if(files.length)nextRun.files=files;
   nextRun.history=workflowHistorySnapshot();
-  const nextMessages=[...messages,{role:"user",content:task,images,runId:nextRun.id,at:Date.now()}];
+  const nextMessages=[...messages,{role:"user",content:task,images,...(files.length?{files}:{}),runId:nextRun.id,at:Date.now()}];
   const previousRun=store.raw("ds_run_"+currentId);
   try{store.saveRun(currentId,nextRun);store.saveConv(currentId,nextMessages);}
   catch(e){

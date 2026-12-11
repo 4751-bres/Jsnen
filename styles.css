@@ -985,3 +985,11 @@ body.gated>*:not(#gateScreen){display:none!important}
 .gate-note{margin:0;max-width:320px;color:var(--text-2);font-size:15px;line-height:1.5}
 .gate-form{display:flex;flex-direction:column;gap:10px;width:min(320px,100%);margin-top:6px}
 .gate-form .btn{min-height:48px}
+/* File attachments */
+.file-chip{display:flex;align-items:center;gap:10px;max-width:100%;padding:8px 12px 8px 10px;border-radius:14px;background:color-mix(in srgb,var(--text) 8%,transparent)}
+.file-chip svg,.attachment.file svg{width:20px;height:20px;flex:none;color:var(--accent)}
+.file-meta{display:flex;flex-direction:column;min-width:0}
+.file-meta b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-meta small{font-size:12px;opacity:.75}
+.attachment.file{display:flex;align-items:center;gap:8px;height:72px;max-width:220px;padding:0 30px 0 12px;border-radius:12px;background:var(--surface-1)}
+.attachment.file.reading{padding-right:14px;color:var(--text-2);font-size:14px}

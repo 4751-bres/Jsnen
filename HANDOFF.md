@@ -7,7 +7,7 @@ Read this first, then continue the work. It describes the project as of 2026-12-
 - **What it is:** a personal, phone-first PWA for chatting with custom AI agents, roleplay group chats and multi-agent workflows. The owner is the only user and mostly uses it for long roleplay stories on their phone.
 - **Repo and branch:** `4751-bres/Jsnen`, branch `claude/deepseek-api-agents-pjh5x7`. Work directly on this branch.
 - **Live site:** https://4751-bres.github.io/Jsnen/. GitHub Pages serves the branch root, about a minute after a push.
-- **Live asset version:** `?v=20261210k`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
+- **Live asset version:** `?v=20261211a`, in `index.html` and in `sw.js`'s `importScripts`. Service worker cache: `ds-agents-shell-v7`.
 - **Tests:** 334 of 334 pass (`node --test tests/*.test.js`, about 4 seconds).
 - **Open bugs:** none reported. Nothing is half-finished.
 
@@ -144,3 +144,8 @@ Nothing is required. Open ideas, none started:
 - `GATE_CODE` in `core.js` (`gate-core`) holds `gate1:<salt>:<PBKDF2 hash>`; empty = off. The owner makes the code in Settings → New-device password and sends only the code.
 - `GATE_OPEN` at the very top of `app.js` decides before anything is stored: browsers with existing data (`ds_agents`, `ds_key`, …) or `ds_gate_ok` pass; a new browser gets `ds_gate_wait` so its first-run data never counts. It stops bots and casual visitors, not someone reading the public source.
 - `<meta name="robots" content="noindex, nofollow">` keeps the app out of search engines (a robots.txt under /Jsnen/ would be ignored).
+
+## File attachments (2026.12.11a)
+
+- 📎 Attach takes photos plus PDF (pdf.js 4.10.38 from jsDelivr, loaded on first PDF), Word .docx (own zip reader + DecompressionStream) and text/code files. `file-core` in `core.js`.
+- Files ride in the same `pendingImages` list (items without `url`); messages get `files:[{name,size,text,truncated?}]`, workflow runs get `run.files`. `fileText()` appends them as `<file name="…">…</file>` wherever user text reaches the model (single, group, roleplay, every workflow role). Each file is capped at 150,000 characters.
