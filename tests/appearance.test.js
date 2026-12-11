@@ -4,9 +4,9 @@ const {loadCore,source}=require('./source');
 const core=loadCore();
 
 test('appearance settings are validated with safe defaults',()=>{
-  assert.deepEqual({...core.normalizeAppearance(null)},{accent:'blue',size:16,font:'system',density:'comfortable',bubbles:false,dark:'charcoal',tech:false});
-  assert.deepEqual({...core.normalizeAppearance({accent:'rose',size:'20',font:'serif',density:'compact',bubbles:1})},{accent:'rose',size:20,font:'serif',density:'compact',bubbles:true,dark:'charcoal',tech:false});
-  assert.deepEqual({...core.normalizeAppearance({accent:'toString',size:99,font:'constructor'})},{accent:'blue',size:16,font:'system',density:'comfortable',bubbles:false,dark:'charcoal',tech:false});
+  assert.deepEqual({...core.normalizeAppearance(null)},{accent:'blue',size:16,font:'system',density:'comfortable',bubbles:false,dark:'charcoal',tech:false,dialogueColor:''});
+  assert.deepEqual({...core.normalizeAppearance({accent:'rose',size:'20',font:'serif',density:'compact',bubbles:1,dialogueColor:'mint'})},{accent:'rose',size:20,font:'serif',density:'compact',bubbles:true,dark:'charcoal',tech:false,dialogueColor:'mint'});
+  assert.deepEqual({...core.normalizeAppearance({accent:'toString',size:99,font:'constructor',dialogueColor:'nope'})},{accent:'blue',size:16,font:'system',density:'comfortable',bubbles:false,dark:'charcoal',tech:false,dialogueColor:''});
 });
 test('accent palettes swap colours per theme and blue keeps the defaults',()=>{
   assert.deepEqual({...core.accentVars('blue',false)},{});
@@ -76,4 +76,20 @@ test('reply actions: edit and delete follow the reply state, bookmark can be hid
   assert.match(page,/<input id="showStar" type="checkbox" checked \/> <span>Bookmark/);
   assert.match(css,/body\.hide-star \.act-star\{display:none!important\}|body\.hide-star \.act-star\{/);
   assert.match(css,/body\.hide-speak\.hide-pin \.act-dots/);
+});
+
+test('spoken dialogue colour wraps quoted speech cleanly without touching code or links',()=>{
+  const vm=require('node:vm');
+  const {read}=require('./source');
+  assert.equal(core.dialogueColorValue('',false),'');
+  assert.equal(core.dialogueColorValue('amber',false),'#fcd34d');
+  assert.equal(core.dialogueColorValue('amber',true),'#9a5b00');
+  const ctx=vm.createContext({});
+  const app=read('app.js');
+  vm.runInContext(app.slice(app.indexOf('function esc('),app.indexOf('/* ---------- Header / agent / group')),ctx);
+  assert.equal(ctx.md('*She smiles.* "Hello there."'),'<em>She smiles.</em> <span class="dlg">&quot;Hello there.&quot;</span>');
+  assert.equal(ctx.md('“Wait a *second*.”'),'<span class="dlg">“Wait a <em>second</em>.”</span>');
+  assert.equal(ctx.md('`"not dialogue"`'),'<code>&quot;not dialogue&quot;</code>');
+  assert.match(read('index.html'),/id="dialogueRow"/);
+  assert.match(read('styles.css'),/\.msg\.bot \.dlg,\.dlg-preview \.dlg\{color:var\(--dialogue-text,inherit\)\}/);
 });

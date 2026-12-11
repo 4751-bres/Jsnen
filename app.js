@@ -316,6 +316,8 @@ function md(t){
   t=t.replace(/^( *)[-*] +(?=\S)/gm,"$1• ");
   t=t.replace(/^&gt; ?(.*)$/gm,'<span class="md-quote">$1</span>');
   t=t.replace(/\[([^\]]+)\]\((https?:[^\s)]+)\)/g,(m,label,url)=>keep('<a href="'+url.replace(/"/g,"&quot;")+'" target="_blank" rel="noopener" style="color:var(--accent)">'+label+'</a>'));
+  t=t.replace(/&quot;((?:[^<\n]|&(?!quot;))+?)&quot;/g,'<span class="dlg">&quot;$1&quot;</span>');
+  t=t.replace(/“([^“”\n<]+)”/g,'<span class="dlg">“$1”</span>');
   t=t.replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
   t=t.replace(/\*([^*\n]+)\*/g,"<em>$1</em>");
   return t.replace(/\u0000(\d+)\u0000/g,(m,i)=>tokens[Number(i)]);
@@ -1843,6 +1845,8 @@ function applyAppearance(){
   const light=themeIsLight();
   if(light)delete root.dataset.dark;else root.dataset.dark=a.dark;
   if(!light)for(const [k,v] of Object.entries(darkBubbleVars(a.dark)))root.style.setProperty(k,v);
+  const dlg=typeof dialogueColorValue==="function"?dialogueColorValue(a.dialogueColor,light):"";
+  if(dlg)root.style.setProperty("--dialogue-text",dlg);else root.style.removeProperty("--dialogue-text");
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content",light?"#f5f6fa":(DARK_STYLES[a.dark]||DARK_STYLES.charcoal).bg);
   document.body.classList.toggle("show-tech",a.tech);
   if(typeof refreshHeader==="function"&&typeof currentId!=="undefined"&&currentId)try{refreshHeader();}catch(e){}
@@ -1854,6 +1858,12 @@ function renderAppearanceControls(){
     return '<button type="button" class="swatch'+(a.accent===id?" on":"")+'" data-accent="'+id+'" style="--sw:'+color+'" aria-label="'+(p?p.name:"Blue")+'" aria-pressed="'+(a.accent===id)+'"></button>';
   }).join("");
   $("#accentRow").querySelectorAll(".swatch").forEach(b=>b.onclick=()=>{store.appearance={...store.appearance,accent:b.dataset.accent};applyAppearance();renderAppearanceControls();});
+  if($("#dialogueRow")){
+    const light=themeIsLight();
+    $("#dialogueRow").innerHTML='<button type="button" class="swatch auto'+(a.dialogueColor?"":" on")+'" data-dlg="" aria-label="Off (default text)" title="Off" aria-pressed="'+(!a.dialogueColor)+'"></button>'+
+      Object.entries(DIALOGUE_COLORS).map(([id,c])=>'<button type="button" class="swatch'+(a.dialogueColor===id?" on":"")+'" data-dlg="'+id+'" style="--sw:'+(light?c.light:c.dark)+'" aria-label="'+c.name+'" title="'+c.name+'" aria-pressed="'+(a.dialogueColor===id)+'"></button>').join("");
+    $("#dialogueRow").querySelectorAll(".swatch").forEach(b=>b.onclick=()=>{store.appearance={...store.appearance,dialogueColor:b.dataset.dlg};applyAppearance();renderAppearanceControls();});
+  }
   $("#textSize").value=String(a.size);$("#msgFont").value=a.font;$("#density").value=a.density;$("#bubbles").checked=a.bubbles;
   $("#darkStyle").value=a.dark;$("#showTech").checked=a.tech;
 }

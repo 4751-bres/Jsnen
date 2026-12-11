@@ -1087,6 +1087,17 @@ function darkBubbleVars(style){
   if(!Object.prototype.hasOwnProperty.call(DARK_STYLES,style)||style==="midnight")return {};
   return {"--bubble-user":"color-mix(in srgb,var(--accent) "+(style==="warm"?14:22)+"%,var(--surface-3))","--bubble-user-text":"var(--text)"};
 }
+const DIALOGUE_COLORS={
+  bright:{name:"Crisp white",dark:"#ffffff",light:"#0b0f17"},
+  blue:{name:"Sky blue",dark:"#93c5fd",light:"#1d4ed8"},
+  amber:{name:"Warm gold",dark:"#fcd34d",light:"#9a5b00"},
+  mint:{name:"Soft mint",dark:"#6ee7b7",light:"#0f7669"},
+  rose:{name:"Soft rose",dark:"#f9a8d4",light:"#be185d"},
+  violet:{name:"Soft violet",dark:"#c4b5fd",light:"#6d28d9"}
+};
+function dialogueColorValue(name,light){
+  const c=DIALOGUE_COLORS[name];return c?(light?c.light:c.dark):"";
+}
 const FONT_STACKS={system:"",serif:'"Iowan Old Style","Palatino Linotype",Palatino,"Noto Serif",Georgia,serif',mono:'ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace'};
 function normalizeAppearance(raw){
   const a=raw&&typeof raw==="object"?raw:{};
@@ -1094,7 +1105,8 @@ function normalizeAppearance(raw){
     size:TEXT_SIZES.includes(Number(a.size))?Number(a.size):16,
     font:Object.prototype.hasOwnProperty.call(FONT_STACKS,a.font)?a.font:"system",
     density:a.density==="compact"?"compact":"comfortable",bubbles:!!a.bubbles,
-    dark:Object.prototype.hasOwnProperty.call(DARK_STYLES,a.dark)?a.dark:"charcoal",tech:!!a.tech};
+    dark:Object.prototype.hasOwnProperty.call(DARK_STYLES,a.dark)?a.dark:"charcoal",tech:!!a.tech,
+    dialogueColor:Object.prototype.hasOwnProperty.call(DIALOGUE_COLORS,a.dialogueColor)?a.dialogueColor:""};
 }
 const BG_PRESETS={
   dusk:{name:"Dusk",css:"linear-gradient(160deg,#2b1d4e 0%,#5b2a5e 45%,#c0587e 80%,#f0a07a 100%)"},

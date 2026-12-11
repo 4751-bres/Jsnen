@@ -989,6 +989,9 @@ body.gated>*:not(#gateScreen){display:none!important}
 .gate-form{display:flex;flex-direction:column;gap:10px;width:min(320px,100%);margin-top:6px}
 .gate-form .btn{min-height:48px}
 .blank-start{display:block;color:var(--text-3);font-style:italic;padding:4px 0}
+.msg.bot .dlg,.dlg-preview .dlg{color:var(--dialogue-text,inherit)}
+.dlg-preview{margin-top:2px;font-size:14px;color:var(--text)}
+.dlg-preview em{color:var(--action-text)}
 /* File attachments */
 .file-chip{display:flex;align-items:center;gap:10px;max-width:100%;padding:8px 12px 8px 10px;border-radius:14px;background:color-mix(in srgb,var(--text) 8%,transparent)}
 .file-chip svg,.attachment.file svg{width:20px;height:20px;flex:none;color:var(--accent)}
