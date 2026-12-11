@@ -32,7 +32,7 @@ test('untouched legacy therapist prompt loses the stray first line once; edited 
 test('existing agents are preserved and a same-name custom therapist is not overwritten',()=>{
   const original={id:'custom',name:'Sexual-health Therapist',prompt:'My custom prompt',temp:1.2};
   const {agents}=boot([original]);
-  assert.equal(agents.length,3); // + built-in therapist and Max
+  assert.equal(agents.length,4); // + built-in therapist, Max and Setup Builder
   assert.equal(agents[0].id,'custom');assert.equal(agents[0].prompt,'My custom prompt');
   assert.equal(original.prompt,'My custom prompt');
 });
@@ -44,6 +44,21 @@ test('Max, the plain human friend, is added once and stays deleted if removed',(
   assert.equal(existing.agents.filter(a=>a.id==='builtin-friend-max').length,1);
   const withoutMax=existing.agents.filter(a=>a.id!=='builtin-friend-max');
   assert.equal(boot(withoutMax,existing.flags).agents.some(a=>a.id==='builtin-friend-max'),false);
+});
+test('Setup Builder is added once, knows the setup JSON format, and stays deleted if removed',()=>{
+  const fresh=boot(null);
+  const builder=fresh.agents.filter(a=>a.id==='builtin-setup-builder');
+  assert.equal(builder.length,1);
+  assert.equal(builder[0].name,'Setup Builder');
+  assert.equal(builder[0].model,'deepseek-flash');
+  assert.equal(builder[0].opener,'text');
+  assert.ok(builder[0].greeting&&builder[0].greeting.includes('Paste a setup'));
+  assert.match(builder[0].prompt,/deepseek-agents-setup/);
+  assert.match(builder[0].prompt,/single quotes/);
+  const existing=boot([{id:'x',name:'Mine',prompt:'p'}]);
+  assert.equal(existing.agents.filter(a=>a.id==='builtin-setup-builder').length,1);
+  const withoutBuilder=existing.agents.filter(a=>a.id!=='builtin-setup-builder');
+  assert.equal(boot(withoutBuilder,existing.flags).agents.some(a=>a.id==='builtin-setup-builder'),false);
 });
 test('mature content is on by default: every agent is switched on once',()=>{
   const {agents,flags}=boot([{id:'a',name:'A',prompt:'p'}]);
