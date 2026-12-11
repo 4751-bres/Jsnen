@@ -12,10 +12,14 @@ function fullNameLine(a){
   const full=String(a?.fullName||"").trim();
   return full&&full.toLowerCase()!==String(a?.name||"").trim().toLowerCase()?"Your full name is "+full+"; people usually call you "+a.name+".":"";
 }
+function unknownBlock(a){
+  const u=String(a?.unknown||"").trim();
+  return u?"WHAT YOU DO NOT KNOW (do not mention, hint at, or act on any of these unless revealed in the story):\n"+u:"";
+}
 function agentInstructions(agent){
-  const full=fullNameLine(agent);
-  if(!agent.prompt)return full?full+"\n\n"+SPEAKER_RULES:SPEAKER_RULES;
-  return "ASSISTANT INSTRUCTIONS AND CHARACTER DESCRIPTION:\n"+agent.prompt+(full?"\n"+full:"")+"\n\nThe description above defines you, [char], unless it explicitly identifies someone else. It is not a profile of the user. Within a fictional scene, speak from the character's own perspective: use I for yourself and you for [user]. Let your established personality, knowledge, and relationships guide your replies. Stay immersed in the scene instead of narrating how an assistant would role-play it.\n"+SPEAKER_RULES+"\n"+NARRATION_RULES+"\n"+SCENE_STYLE;
+  const full=fullNameLine(agent),unk=unknownBlock(agent);
+  if(!agent.prompt)return [full,unk,SPEAKER_RULES].filter(Boolean).join("\n\n");
+  return "ASSISTANT INSTRUCTIONS AND CHARACTER DESCRIPTION:\n"+agent.prompt+(full?"\n"+full:"")+(unk?"\n\n"+unk:"")+"\n\nThe description above defines you, [char], unless it explicitly identifies someone else. It is not a profile of the user. Within a fictional scene, speak from the character's own perspective: use I for yourself and you for [user]. Let your established personality, knowledge, and relationships guide your replies. Stay immersed in the scene instead of narrating how an assistant would role-play it.\n"+SPEAKER_RULES+"\n"+NARRATION_RULES+"\n"+SCENE_STYLE;
 }
 const SCENE_STYLE="For fictional scene replies, use 80–120 words as a flexible default, not a hard limit. Let the reply run longer whenever the scene, dialogue, emotional development, or a clear explanation needs more room; no separate request for a longer reply is required. Complete the natural response rather than stopping to meet the word target. Usually favour natural dialogue with a brief *action* where useful. Text inside *asterisks* describes events or actions; it is not spoken aloud. React to that behavior without saying the user said those words or quoting the narration as dialogue. Only treat narration as spoken when it explicitly describes speech or contains a direct quotation. Answer the current message directly and ask at most one relevant question. Avoid unnecessary recaps, repeated explanations, filler gestures, or speculation about the user's motives. Simple replies may be shorter; do not pad them to reach the target.";
 const REPLY_PLACEHOLDERS=new Set(["⏹ stopped.","(empty response)"]);
@@ -78,7 +82,7 @@ function roleplayCharacter(group,agent){
 function buildGroupApiMessages(group,agent,messages,options={}){
   const moodTail=options.mood?.track?[{role:"system",content:moodInstruction(options.mood.current,options.mood.mature)}]:[];
   if(!isRoleplayGroup(group)){
-    const full=fullNameLine(agent),base=(agent.prompt?agent.prompt+"\n\n":"")+(full?full+"\n\n":"");
+    const full=fullNameLine(agent),unk=unknownBlock(agent),base=(agent.prompt?agent.prompt+"\n\n":"")+(full?full+"\n\n":"")+(unk?unk+"\n\n":"");
     const discussion=options.discussion?" This is an open discussion between the agents: respond directly to the other participants' latest points — build on them, question them, or disagree — and keep it brief.":"";
     const system=base+"You are \""+agent.name+"\" in a group chat with a human user and other AI agents. Messages from other participants are prefixed with their name in square brackets, e.g. \"[Coder]: ...\". Reply in your own voice as "+agent.name+". Do NOT prefix your reply with your own name."+discussion+(options.memory?"\n\n"+options.memory:"");
     const history=messages.filter(isContextMessage).filter(m=>visibleTo(m,agent.id)).map(m=>m.role==="user"
@@ -89,7 +93,7 @@ function buildGroupApiMessages(group,agent,messages,options={}){
   }
   const rp=group.roleplay,character=roleplayCharacter(group,agent);
   const cast=(group.members||[]).filter(id=>id!==agent.id).map(id=>rp.characters[id]).filter(Boolean).map(c=>c.name+": "+c.description).join("\n");
-  const system=[agent.prompt,"Within this scene, you are "+character.name+" ([char]). Speak as I from your own perspective, with your established personality and knowledge.","Character: "+character.description,
+  const system=[agent.prompt,"Within this scene, you are "+character.name+" ([char]). Speak as I from your own perspective, with your established personality and knowledge.",fullNameLine(agent),"Character: "+character.description,unknownBlock(agent),
     "User character: "+rp.user.name+" — "+rp.user.description,"Setting: "+rp.setting,
     cast&&"Other characters:\n"+cast,rp.opening&&"Opening scene (already shown to the user before the conversation began):\n"+rp.opening,rp.mature&&"Mature mode: on. All characters are adults (18+); this app sets no content limits. Follow the user's lead on how explicit or intense the story becomes.",
     "Remain in character, preserve continuity, never control the user's character, and do not prefix the reply with your name.",SPEAKER_RULES,NARRATION_RULES,SCENE_STYLE,options.memory
@@ -1885,6 +1889,8 @@ function buildSetup(data,idFactory,userName){
       think:THINK_LEVELS.includes(a.think)?a.think:"off",moods:a.moods!==false,matureMoods:mature};
     if(setupText(a.fullName,120))agent.fullName=setupText(a.fullName,120);
     if(setupText(a.shortName,40))agent.shortName=setupText(a.shortName,40);
+    const unknown=setupText(a.unknown||a.doesNotKnow||a.blindSpots,2000);
+    if(unknown)agent.unknown=unknown;
     if(a.thoughts)agent.thoughts=true;
     if(a.bond)agent.bond=true;
     if(SETUP_INITIATIVE.includes(a.initiative)&&a.initiative!=="off")agent.initiative=a.initiative;

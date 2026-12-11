@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-192.png" />
 <meta name="color-scheme" content="dark light" />
 <title>DeepSeek Agents</title>
-<link rel="stylesheet" href="styles.css?v=20261211e" />
+<link rel="stylesheet" href="styles.css?v=20261211f" />
 </head>
 <body>
   <header>
@@ -734,6 +734,8 @@
       <div class="hint" style="margin-top:4px">Used whenever a chat with this agent is new or cleared.</div>
       <label for="edPrompt">Who this agent is</label>
       <textarea class="field" id="edPrompt" placeholder="Who they are, how they speak, what they know, and any rules for their replies."></textarea>
+      <label for="edUnknown">What they don't know</label>
+      <textarea class="field" id="edUnknown" rows="2" placeholder="Optional: secrets, hidden lore, or facts this character must not know until revealed in the story."></textarea>
       <div id="edProviderRow">
         <label for="edProvider">Provider</label>
         <select class="field" id="edProvider"></select>
@@ -918,7 +920,7 @@
     </div>
   </section>
 
-<script src="core.js?v=20261211e"></script>
-<script src="app.js?v=20261211e"></script>
+<script src="core.js?v=20261211f"></script>
+<script src="app.js?v=20261211f"></script>
 </body>
 </html>
