@@ -415,7 +415,7 @@ function editedMessage(message,text){
   if(!text.trim()&&!message.images?.length&&!message.files?.length)throw new Error("A message needs text, an image or a file.");
   return {...message,content:text,reasoning:"",thoughts:undefined,error:false,edited:true,usage:null,stopped:false,truncated:false,interrupted:null,finish:null,learnedMemory:undefined,pinnedMemory:undefined,memoryForAgent:undefined,memoryReviewed:undefined,memoryAuditReviewed:undefined,memoryUpdates:undefined};
 }
-function variantText(message){return {content:message.content||"",reasoning:message.reasoning||"",thoughts:message.thoughts,error:!!message.error,edited:!!message.edited,usage:message.usage||null,stopped:!!message.stopped,truncated:!!message.truncated,interrupted:message.interrupted||null,finish:message.finish||null,learnedMemory:message.learnedMemory,pinnedMemory:message.pinnedMemory,memoryForAgent:message.memoryForAgent,memoryReviewed:message.memoryReviewed,memoryAuditReviewed:message.memoryAuditReviewed,memoryUpdates:message.memoryUpdates,seenBy:message.seenBy,directed:message.directed,directedHow:message.directedHow,rewritten:message.rewritten,feelings:message.feelings};}
+function variantText(message){return {content:message.content||"",reasoning:message.reasoning||"",thoughts:message.thoughts,error:!!message.error,edited:!!message.edited,usage:message.usage||null,stopped:!!message.stopped,truncated:!!message.truncated,interrupted:message.interrupted||null,finish:message.finish||null,learnedMemory:message.learnedMemory,pinnedMemory:message.pinnedMemory,memoryForAgent:message.memoryForAgent,memoryReviewed:message.memoryReviewed,memoryAuditReviewed:message.memoryAuditReviewed,memoryUpdates:message.memoryUpdates,seenBy:message.seenBy,directed:message.directed,directedHow:message.directedHow,rewritten:message.rewritten,feelings:message.feelings,blankStart:!!message.blankStart};}
 function captureMessageVersions(list,index){
   const message=list[index];
   if(!message)throw new Error("Message not found.");
@@ -593,7 +593,7 @@ function updateChatRow(m,d){
   }
   const waiting=m.streaming&&!m.content&&!m.searching&&!m.reasoning;
   const waitKey=waiting?(m.keepAlives||0)+":"+Math.floor((Date.now()-(m.at||Date.now()))/1000):undefined;
-  if(d._contentValue!==m.content||d._streaming!==!!m.streaming||d._searching!==!!m.searching||(waiting&&d._waitKey!==waitKey)){
+  if(d._contentValue!==m.content||d._streaming!==!!m.streaming||d._searching!==!!m.searching||d._blankStart!==!!m.blankStart||(waiting&&d._waitKey!==waitKey)){
     let live=m.thoughtsTracked&&m.streaming?stripThoughtsWhileStreaming(m.content):m.content;
     if(m.memoryTracked&&m.streaming)live=stripLearnedMemory(live);
     if(m.memoryAuditTracked&&m.streaming)live=stripMemoryAudit(live);
@@ -608,10 +608,11 @@ function updateChatRow(m,d){
     const who=m.characterName||m.agentName||(!isGroup()&&!isWorkflow()?curAgent()?.name:"")||"";
     d._text.innerHTML=m.searching?'<span class="searching">'+icon("globe")+'Searching the web…</span>'
       :waiting?'<span class="typing-dots'+(m.keepAlives?" busy":"")+'"><i></i><i></i><i></i><span>'+esc(waitingLabel(who,m.waitingOn,m.keepAlives||0,Date.now()-(m.at||Date.now())))+'</span></span>'
+      :m.blankStart&&!m.content?'<span class="blank-start">Blank start — write your own opening below, or swipe back for a greeting.</span>'
       :m.texting&&!m.streaming&&typeof textingParts==="function"?textingParts(shown).map(part=>'<span class="text-bubble">'+linkCitations(md(part),m.sources)+'</span>').join("")
       :linkCitations(md(shown),m.sources)+(m.streaming?'<span class="cursor"></span>':"");
     d._waitKey=waitKey;
-    d._contentValue=m.content;d._streaming=!!m.streaming;d._searching=!!m.searching;
+    d._contentValue=m.content;d._streaming=!!m.streaming;d._searching=!!m.searching;d._blankStart=!!m.blankStart;
     if(!m.streaming)for(const pre of d._text.querySelectorAll("pre")){const b=document.createElement("button");b.type="button";b.className="code-copy";b.innerHTML=icon("copy")+"Copy";b.setAttribute("aria-label","Copy code");pre.prepend(b);}
   }
   if(m.thoughts&&!m.streaming){
@@ -1061,7 +1062,7 @@ function openEditor(id){
   const a=id?agents.find(x=>x.id===id):{emoji:"🤖",name:"",prompt:"",model:"",temp:1.0,think:NEW_AGENT_MIN_THINK,matureMoods:matureDefault(),opener:"ai"};
   $("#edTitle").textContent=id?"Edit agent":"New agent";$("#edExportCard").hidden=!id;
   $("#edEmoji").value=a.emoji;$("#edName").value=a.name;$("#edShortName").value=a.shortName||"";$("#edFullName").value=a.fullName||"";$("#edPrompt").value=a.prompt;$("#edUnknown").value=a.unknown||"";
-  $("#edModel").value=a.model;$("#edThink").value=a.think||"off";$("#edHistory").value=a.historyLimit??"";editingAvatar=a.avatar||null;renderEditorAvatar();$("#edMoods").checked=!!a.moods;$("#edWebSearch").checked=!!a.webSearch;editingColor=a.color||"";renderColorRow();$("#edThoughts").checked=!!a.thoughts;$("#edOpener").value=openerMode(a);$("#edGreeting").value=a.greeting||"";$("#edGreetingRow").hidden=openerMode(a)!=="text";$("#edInitiative").value=a.initiative||"off";$("#edBond").checked=!!a.bond;fillProviderSelect(a.provider||"");$("#edMemory").value=(a.memory||[]).join("\n");fillVoiceSelect(a.voice||"");$("#edMatureMoods").checked=!!a.matureMoods;$("#edMaxTokens").value=a.maxTokens??"";$("#edLenMin").value=a.lenMin??"";$("#edStyle").value=a.style==="texting"?"texting":"";$("#edLenMax").value=a.lenMax??"";
+  $("#edModel").value=a.model;$("#edThink").value=a.think||"off";$("#edHistory").value=a.historyLimit??"";editingAvatar=a.avatar||null;renderEditorAvatar();$("#edMoods").checked=!!a.moods;$("#edWebSearch").checked=!!a.webSearch;editingColor=a.color||"";renderColorRow();$("#edThoughts").checked=!!a.thoughts;$("#edOpener").value=openerMode(a);$("#edGreeting").value=a.greeting||"";$("#edAltGreetings").value=agentGreetings(a).slice(1).join("\n---\n");$("#edGreetingRow").hidden=openerMode(a)!=="text";$("#edInitiative").value=a.initiative||"off";$("#edBond").checked=!!a.bond;fillProviderSelect(a.provider||"");$("#edMemory").value=(a.memory||[]).join("\n");fillVoiceSelect(a.voice||"");$("#edMatureMoods").checked=!!a.matureMoods;$("#edMaxTokens").value=a.maxTokens??"";$("#edLenMin").value=a.lenMin??"";$("#edStyle").value=a.style==="texting"?"texting":"";$("#edLenMax").value=a.lenMax??"";
   const offOption=$("#edThink").querySelector('option[value="off"]');offOption.disabled=offOption.hidden=!id;
   $("#edTemp").value=a.temp;$("#tempVal").textContent=Number(a.temp).toFixed(1);syncTempState();
   $("#delAgent").hidden=!(id&&agents.length>1);
@@ -1096,19 +1097,25 @@ function syncTempState(){
 $("#edThink").addEventListener("change",syncTempState);
 $("#edTemp").oninput=e=>$("#tempVal").textContent=Number(e.target.value).toFixed(1);
 $("#addAgent").onclick=()=>openEditor(null);
+function editorGreetings(){
+  const primary=$("#edGreeting").value.trim();
+  const alts=$("#edAltGreetings").value.split(/^\s*---+\s*$/m).map(s=>s.trim()).filter(Boolean);
+  const all=[...new Set([primary,...alts].filter(Boolean))].slice(0,12);
+  return {greeting:all[0]||undefined,greetings:all.length>1?all:undefined};
+}
 $("#saveAgent").onclick=()=>{
-  const name=$("#edName").value.trim()||"Agent";
+  const name=$("#edName").value.trim()||"Agent",g=typeof editorGreetings==="function"?editorGreetings():{greeting:$("#edGreeting").value.trim()||undefined};
   const data={emoji:$("#edEmoji").value.trim(),name,shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,prompt:$("#edPrompt").value.trim(),unknown:$("#edUnknown").value.trim()||undefined,
-    model:$("#edModel").value.trim(),temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),style:$("#edStyle").value==="texting"?"texting":undefined,lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
+    model:$("#edModel").value.trim(),temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),style:$("#edStyle").value==="texting"?"texting":undefined,lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:g.greeting,greetings:g.greetings,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
   if(editingId){Object.assign(agents.find(a=>a.id===editingId),data);}
   else{const a={id:uid(),...data,think:newAgentThink(data.think)};agents.push(a);currentKind="agent";currentId=a.id;store.kind="agent";store.cur=a.id;}
   store.agents=agents;renderAgents();loadConv();closeAll();toast("Agent saved");
 };
 $("#dupAgent").onclick=()=>{
   // duplicate using the current form values, so any edits carry into the copy
-  const data={emoji:$("#edEmoji").value.trim(),name:($("#edName").value.trim()||"Agent")+" copy",shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,
+  const g=typeof editorGreetings==="function"?editorGreetings():{greeting:$("#edGreeting").value.trim()||undefined},data={emoji:$("#edEmoji").value.trim(),name:($("#edName").value.trim()||"Agent")+" copy",shortName:$("#edShortName").value.trim()||undefined,fullName:$("#edFullName").value.trim()||undefined,
     prompt:$("#edPrompt").value.trim(),unknown:$("#edUnknown").value.trim()||undefined,model:$("#edModel").value.trim(),
-    temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),style:$("#edStyle").value==="texting"?"texting":undefined,lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:$("#edGreeting").value.trim()||undefined,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
+    temp:parseFloat($("#edTemp").value),think:$("#edThink").value,historyLimit:$("#edHistory").value,maxTokens:$("#edMaxTokens").value,lenMin:wordCount($("#edLenMin").value),style:$("#edStyle").value==="texting"?"texting":undefined,lenMax:wordCount($("#edLenMax").value),moods:$("#edMoods").checked,matureMoods:$("#edMatureMoods").checked,avatar:editingAvatar,voice:$("#edVoice").value,provider:$("#edProvider").value||undefined,webSearch:$("#edWebSearch").checked||undefined,thoughts:$("#edThoughts").checked||undefined,opener:$("#edOpener").value==="off"?undefined:$("#edOpener").value,greeting:g.greeting,greetings:g.greetings,initiative:$("#edInitiative").value==="off"?undefined:$("#edInitiative").value,bond:$("#edBond").checked||undefined,color:editingColor||undefined,memory:memoryLines($("#edMemory").value)};
   const a={id:uid(),...data,think:newAgentThink(data.think)};agents.push(a);store.agents=agents;
   currentKind="agent";currentId=a.id;store.kind="agent";store.cur=a.id;
   renderAgents();loadConv();openEditor(a.id);toast("Agent duplicated");
@@ -2953,8 +2960,10 @@ function commitComposer(extra={}){
   if(!text&&!pendingImages.length)return false;
   const pics=pendingImages.filter(x=>x.url),docs=pendingImages.filter(x=>!x.url);
   const message={role:"user",content:text,at:Date.now(),...(pics.length?{images:pics}:{}),...(docs.length?{files:docs}:{}),...(isGroup()?{seenBy:presentIds(curGroup())}:{}),...extra};
-  try{store.saveConv(currentId,[...messages,message]);}
+  const base=messages.length===1&&messages[0].blankStart&&!messages[0].content?[]:messages;
+  try{store.saveConv(currentId,[...base,message]);}
   catch(error){toast("Browser storage is full. Remove an attachment or clear an old chat first.");return false;}
+  if(base!==messages)messages=[];
   messages.push(message);pendingImages=[];input.value="";clearDraft();autoGrow();renderAttachments();renderChat();
   if(typeof showRecap==="function")showRecap("");
   return true;
@@ -3808,7 +3817,8 @@ async function maybeOpen(){
   if(opening||controller||isGroup()||isWorkflow()||!currentId)return false;
   const agent=curAgent(),mode=shouldOpen(agent,messages);if(!mode)return false;
   if(mode==="text"){
-    const m={role:"assistant",content:String(agent.greeting).trim(),at:Date.now()};
+    const list=agentGreetings(agent);
+    const m=(list.length>1||agent.greetings?.length)?greetingMessage(list,0,Date.now()):{role:"assistant",content:list[0],at:Date.now()};
     try{store.saveConv(currentId,[...messages,m]);}catch(e){return false;}
     messages.push(m);renderChat();return true;
   }

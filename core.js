@@ -642,10 +642,21 @@ function findMatches(list,query){
 /* opener-core:start */
 // Who speaks first in a new single-agent chat: "off" (you), "ai" (written fresh each time) or "text" (a fixed greeting).
 function openerMode(agent){const m=agent?.opener;return m==="ai"||m==="text"?m:"off";}
+function agentGreetings(agent){
+  const raw=[agent?.greeting,...(Array.isArray(agent?.greetings)?agent.greetings:[])];
+  return [...new Set(raw.map(s=>String(s||"").trim()).filter(Boolean))].slice(0,12);
+}
+function greetingMessage(greetings,index,at,extra){
+  const list=[...new Set((greetings||[]).map(s=>String(s||"").trim()).filter(Boolean))].slice(0,12);
+  if(!list.length)return null;
+  const idx=Math.max(0,Math.min(list.length-1,Number(index)||0));
+  const versions=[...list.map(content=>({content,tail:[]})),{content:"",blankStart:true,tail:[]}];
+  return {role:"assistant",...(extra||{}),content:list[idx],at,greetingChoices:true,versions,versionIndex:idx};
+}
 function shouldOpen(agent,list){
   const mode=openerMode(agent);if(mode==="off")return null;
   if((list||[]).some(m=>m&&(m.role==="user"||m.role==="assistant")))return null;
-  if(mode==="text")return String(agent.greeting||"").trim()?"text":null;
+  if(mode==="text")return agentGreetings(agent).length?"text":null;
   return "ai";
 }
 const OPENER_NUDGE="(Start the conversation now: send your first message, fully in character, as if you are the one reaching out or the scene is just beginning. Do not mention this note.)";
@@ -956,6 +967,7 @@ function swipeAction(message,isLast,dx,dy){
   const count=message.versions?.length||1,index=Number.isInteger(message.versionIndex)?message.versionIndex:0;
   if(dx>0)return index>0?{type:"version",target:index-1}:null;
   if(index<count-1)return {type:"version",target:index+1};
+  if(message.greetingChoices)return null;
   return isLast&&!message.error?{type:"regenerate"}:null;
 }
 /* swipe-core:end */
@@ -1744,13 +1756,19 @@ function cardToChat(card,options,idFactory,now){
   const agent={id:idFactory(),emoji:options.emoji||"🎭",avatar:options.avatar||null,name:card.name,prompt:cardPrompt(card,userName),
     model:"deepseek-flash",temp:1.3,think:"off",moods:true,matureMoods:options.mature===true,
     lorebook:card.book,card:{creator:card.creator,tags:card.tags}};
-  const greeting=f(card.greetings[options.greetingIndex||0]||"");
-  if(options.mode!=="scene")
-    return {agent,group:null,conversationId:agent.id,messages:greeting?[{role:"assistant",content:greeting,at:now}]:[]};
+  const allGreetings=card.greetings.map(f).filter(Boolean);
+  const gIdx=Math.max(0,Math.min(Math.max(0,allGreetings.length-1),Number(options.greetingIndex)||0));
+  if(allGreetings.length){agent.opener="text";agent.greeting=allGreetings[gIdx];agent.greetings=allGreetings;}
+  const firstMsg=extra=>allGreetings.length?greetingMessage(allGreetings,gIdx,now,extra):null;
+  if(options.mode!=="scene"){
+    const m=firstMsg();
+    return {agent,group:null,conversationId:agent.id,messages:m?[m]:[]};
+  }
   const group={id:idFactory(),emoji:agent.emoji,avatar:agent.avatar,name:card.name,members:[agent.id],moods:true,discussRounds:2,
     roleplay:{enabled:true,mature:options.mature===true,setting:f(card.scenario),opening:"",user:{name:userName,description:""},
       characters:{[agent.id]:{name:card.name,description:""}}}};
-  const messages=greeting?[{role:"assistant",agentId:agent.id,agentName:agent.name,agentEmoji:agent.emoji,characterName:card.name,content:greeting,at:now}]:[];
+  const m=firstMsg({agentId:agent.id,agentName:agent.name,agentEmoji:agent.emoji,characterName:card.name});
+  const messages=m?[m]:[];
   return {agent,group,conversationId:group.id,messages};
 }
 /* card-import:end */
@@ -1794,7 +1812,7 @@ function agentToCard(agent,greeting){
   return {spec:"chara_card_v2",spec_version:"2.0",data:{
     name:String(agent.name||"Character"),description:String(agent.prompt||""),personality:"",scenario:"",
     first_mes:String(greeting||""),mes_example:"",creator_notes:"Exported from DeepSeek Agents.",system_prompt:"",post_history_instructions:"",
-    alternate_greetings:[],tags:[...(agent.card?.tags||[])],creator:String(agent.card?.creator||""),character_version:"1",
+    alternate_greetings:agentGreetings(agent).slice(1),tags:[...(agent.card?.tags||[])],creator:String(agent.card?.creator||""),character_version:"1",
     extensions:{"deepseek-agents":{emoji:agent.emoji||"",temp:agent.temp,think:agent.think||"off",moods:!!agent.moods,thoughts:!!agent.thoughts}},
     ...(entries.length?{character_book:{name:agent.lorebook?.name||agent.name||"",entries,extensions:{}}}:{})}};
 }
@@ -1895,8 +1913,10 @@ function buildSetup(data,idFactory,userName){
     if(a.bond)agent.bond=true;
     if(SETUP_INITIATIVE.includes(a.initiative)&&a.initiative!=="off")agent.initiative=a.initiative;
     if(CHARACTER_COLORS[a.color])agent.color=a.color;
-    const greeting=setupText(a.greeting,4000);
-    if(greeting){agent.opener="text";agent.greeting=greeting;}else if(a.opener==="ai"||a.opener===true)agent.opener="ai";
+    const gList=[setupText(a.greeting,4000),...(Array.isArray(a.greetings)?a.greetings.map(g=>setupText(g,4000)):[])].filter(Boolean);
+    const uniqGreetings=[...new Set(gList)].slice(0,12);
+    if(uniqGreetings.length){agent.opener="text";agent.greeting=uniqGreetings[0];if(uniqGreetings.length>1)agent.greetings=uniqGreetings;}
+    else if(a.opener==="ai"||a.opener===true)agent.opener="ai";
     const memory=setupMemory(a.memory);if(memory.length)agent.memory=memory;
     const book=setupWorld(a.world,agent.name);if(book)agent.lorebook=book;
     byKey[setupKey(a)]={agent,description};
