@@ -67,3 +67,13 @@ test('labelled actions under ... keep their width when a reply has versions',()=
   const {read}=require('./source');
   assert.match(read('styles.css'),/\.msg \.msg-actions\.has-versions \.act-more \.copy-msg\{width:auto;/);
 });
+
+test('reply actions: edit and delete follow the reply state, bookmark can be hidden',()=>{
+  const {read}=require('./source');const app=read('app.js'),css=read('styles.css'),page=read('index.html');
+  const row=app.slice(app.indexOf('function createChatRow'),app.indexOf('function renderWorkflowUi'));
+  assert.ok(row.indexOf('actions.append(d._copy,d._star,edit,remove,d._moreBtn,extra)')<row.indexOf('button.dataset.chatAction="true"'),'edit and delete are in the row before buttons are marked');
+  assert.match(row,/if\(button===d\._copy\|\|button===d\._moreBtn\)continue;/);
+  assert.match(page,/<input id="showStar" type="checkbox" checked \/> <span>Bookmark/);
+  assert.match(css,/body\.hide-star \.act-star\{display:none!important\}|body\.hide-star \.act-star\{/);
+  assert.match(css,/body\.hide-speak\.hide-pin \.act-dots/);
+});

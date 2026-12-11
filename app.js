@@ -64,6 +64,7 @@ const store = {
   get autoSpeak(){return localStorage.getItem("ds_auto_speak")==="1"}, set autoSpeak(v){localStorage.setItem("ds_auto_speak",v?"1":"0")},
   get showSpeak(){return localStorage.getItem("ds_show_speak")!=="0"}, set showSpeak(v){localStorage.setItem("ds_show_speak",v?"1":"0")},
   get showPin(){return localStorage.getItem("ds_show_pin")!=="0"}, set showPin(v){localStorage.setItem("ds_show_pin",v?"1":"0")},
+  get showStar(){return localStorage.getItem("ds_show_star")!=="0"}, set showStar(v){localStorage.setItem("ds_show_star",v?"1":"0")},
   get providers(){try{const p=JSON.parse(localStorage.getItem("ds_providers"));return Array.isArray(p)?p:[]}catch(e){return []}}, set providers(v){localStorage.setItem("ds_providers",JSON.stringify(v))},
   get modelCache(){try{return JSON.parse(localStorage.getItem("ds_models"))||{}}catch(e){return {}}}, set modelCache(v){localStorage.setItem("ds_models",JSON.stringify(v))},
   get exaKey(){return localStorage.getItem("ds_exa_key")||""}, set exaKey(v){if(v)localStorage.setItem("ds_exa_key",v);else localStorage.removeItem("ds_exa_key")},
@@ -761,22 +762,27 @@ function createChatRow(m){
         const regenerate=actionButton("regen","Regenerate reply (uses API)",()=>regenerateMessage(m));regenerate.disabled=!!controller||!!m.streaming;actions.appendChild(regenerate);
         const rewrite=actionButton("wand","Rewrite with an instruction (uses API)",()=>openRewrite(m));rewrite.disabled=!!controller||!!m.streaming;actions.appendChild(rewrite);
       }
-      const bot=m.role==="assistant",extra=bot?document.createElement("div"):actions;
-      if(bot){extra.className="act-more";extra.hidden=true;const speak=actions.querySelector(".act-speak");if(speak)extra.appendChild(speak);}
-      d._star=actionButton("star","Bookmark message",()=>toggleBookmark(m),"act-star");extra.appendChild(d._star);
-      const pin=actionButton("pin","Add to story memory",()=>pinToMemory(m),"act-pin");extra.appendChild(pin);
-      const edit=actionButton("pencil","Edit message",()=>openMessageEditor(m));edit.disabled=!!controller||!!m.streaming;extra.appendChild(edit);
-      const remove=actionButton("trash","Delete message",()=>deleteMessage(m),"act-del");remove.disabled=!!controller||!!m.streaming;extra.appendChild(remove);
+      // Replies: copy, bookmark, edit and delete stay in the row; Read aloud and Add to memory sit under ⋯ (hidden when both are off).
+      const bot=m.role==="assistant";
+      d._copy=messageCopyButton(m);
+      d._star=actionButton("star","Bookmark message",()=>toggleBookmark(m),"act-star");
+      const pin=actionButton("pin","Add to story memory",()=>pinToMemory(m),"act-pin");
+      const edit=actionButton("pencil","Edit message",()=>openMessageEditor(m));edit.disabled=!!controller||!!m.streaming;
+      const remove=actionButton("trash","Delete message",()=>deleteMessage(m),"act-del");remove.disabled=!!controller||!!m.streaming;
       if(bot){
-        const labels={"act-speak":"Read aloud","act-star":"Bookmark","act-pin":"Add to memory","act-del":"Delete"};
-        for(const b of extra.querySelectorAll("button")){const key=Object.keys(labels).find(k=>b.classList.contains(k));const span=document.createElement("span");span.className="act-label";span.textContent=key?labels[key]:"Edit";b.appendChild(span);}
-        d._moreBtn=actionButton("dots","More actions",()=>{const open=extra.hidden;extra.hidden=!open;d._moreBtn.setAttribute("aria-expanded",String(open));},"act-dots");
-        d._moreBtn.setAttribute("aria-expanded","false");d._extra=extra;
-      }
+        const extra=document.createElement("div");extra.className="act-more";extra.hidden=true;
+        const speak=actions.querySelector(".act-speak");if(speak)extra.appendChild(speak);extra.appendChild(pin);
+        for(const b of extra.querySelectorAll("button")){const span=document.createElement("span");span.className="act-label";span.textContent=b.classList.contains("act-speak")?"Read aloud":"Add to memory";b.appendChild(span);}
+        d._moreBtn=actionButton("dots","More actions",()=>{const open=extra.hidden;extra.hidden=!open;d._moreBtn.setAttribute("aria-expanded",String(open));},"act-dots"+(speak?"":" only-pin"));
+        d._moreBtn.setAttribute("aria-expanded","false");
+        actions.append(d._copy,d._star,edit,remove,d._moreBtn,extra);
+      }else actions.append(d._star,pin,edit,remove,d._copy);
+    }else{d._copy=messageCopyButton(m);actions.appendChild(d._copy);}
+    // Every action follows the reply state (re-enabled after Stop), except Copy and ⋯ which always work.
+    for(const button of actions.querySelectorAll("button")){
+      if(button===d._copy||button===d._moreBtn)continue;
+      button.dataset.chatAction="true";button.dataset.limitDisabled=String(button.title==="Previous message version"&&(m.versionIndex||0)===0||button.title==="Next message version"&&(m.versionIndex||0)===m.versions.length-1);
     }
-    for(const button of actions.querySelectorAll("button")){button.dataset.chatAction="true";button.dataset.limitDisabled=String(button.title==="Previous message version"&&(m.versionIndex||0)===0||button.title==="Next message version"&&(m.versionIndex||0)===m.versions.length-1);}
-    d._copy=messageCopyButton(m);actions.appendChild(d._copy);
-    if(d._moreBtn){actions.append(d._moreBtn,d._extra);}
     d.appendChild(actions);
     return d;
 }
@@ -2615,6 +2621,7 @@ function downloadFile(name,text,type){
 function applyMessageButtons(){
   document.body.classList.toggle("hide-speak",!store.showSpeak);
   document.body.classList.toggle("hide-pin",!store.showPin);
+  document.body.classList.toggle("hide-star",!store.showStar);$("#showStar").checked=store.showStar;
   $("#showSpeak").checked=store.showSpeak;$("#autoSpeak").checked=store.autoSpeak;syncLockSettings();$("#matureDefault").checked=matureDefault();$("#recapOn").checked=recapOn();$("#deviceSelect").value=devicePref();$("#notifyReplies").checked=store.notifyReplies&&globalThis.Notification?.permission==="granted";$("#showPin").checked=store.showPin;
 }
 $("#notifyReplies").onchange=async e=>{
@@ -2628,6 +2635,7 @@ $("#notifyReplies").onchange=async e=>{
 $("#autoSpeak").onchange=e=>{try{store.autoSpeak=e.target.checked;}catch(err){}if(!e.target.checked)globalThis.speechSynthesis?.cancel();else toast("New replies will be read aloud");};
 $("#showSpeak").onchange=e=>{try{store.showSpeak=e.target.checked;}catch(err){}applyMessageButtons();if(!e.target.checked)globalThis.speechSynthesis?.cancel();};
 $("#showPin").onchange=e=>{try{store.showPin=e.target.checked;}catch(err){}applyMessageButtons();};
+$("#showStar").onchange=e=>{try{store.showStar=e.target.checked;}catch(err){}applyMessageButtons();};
 applyMessageButtons();
 $("#themeSelect").onchange=e=>{applyTheme(e.target.value);try{localStorage.setItem("ds_theme",e.target.value);}catch(err){}applyAppearance();renderAppearanceControls();};
 // These two save as soon as they change, like the switches around them.

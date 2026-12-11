@@ -319,7 +319,8 @@ body[data-mood="fiction"] .msg:not(.show-actions) .reply-meta>.tok:first-child+*
 .voice-row .btn{flex:none}
 
 /* Optional message buttons (Settings → Message buttons) */
-body.hide-speak .act-speak,body.hide-pin .act-pin{display:none!important}
+body.hide-speak .act-speak,body.hide-pin .act-pin,body.hide-star .act-star{display:none!important}
+body.hide-speak.hide-pin .act-dots,body.hide-pin .act-dots.only-pin{display:none!important}
 
 /* Character colours */
 .msg.tinted{--char:var(--char-d)}
@@ -942,6 +943,7 @@ body.bubbles .msg.bot.tinted .msg-body,body.has-bg .msg.bot.tinted .msg-body{bor
 .msg.bot.has-who{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:10px;row-gap:6px;align-items:start}
 .msg.bot.has-who>*{grid-column:2}
 .msg.bot.has-who>.who{display:contents}
+.msg.bot.has-who>.msg-actions{grid-column:1/-1}
 .msg.bot.has-who>.who .av{grid-column:1;grid-row:1/span 8;width:32px;height:32px;font-size:16px}
 .who-text{display:flex;align-items:baseline;gap:8px;min-width:0}
 .msg.bot.has-who>.who .who-text{grid-column:2;grid-row:1}
