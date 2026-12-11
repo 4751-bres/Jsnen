@@ -61,3 +61,6 @@ test('the attach button accepts PDFs, Word and text files',()=>{
   assert.match(page,/id="imageFiles" type="file" accept="image\/jpeg,image\/png,image\/webp,image\/gif,application\/pdf,\.pdf,\.docx,text\/\*/);
   assert.match(read('app.js'),/pdfjs-dist@4\.10\.38\/build\//);
 });
+test('Word text decodes hex and emoji entities',()=>{
+  assert.equal(core.docxXmlText('<w:t>It&#x2019;s&#xA0;ok &#128512; &#x1F600; &amp;</w:t>'),'It\u2019s\u00A0ok \u{1F600} \u{1F600} &');
+});

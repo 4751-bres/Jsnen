@@ -2109,7 +2109,7 @@ async function unzipEntry(bytes,wanted){
 }
 function docxXmlText(xml){
   return String(xml).replace(/<w:tab\/>/g,"\t").replace(/<w:(br|cr)\/>/g,"\n").replace(/<\/w:p>/g,"\n").replace(/<[^>]+>/g,"")
-    .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(Number(n))).replace(/&amp;/g,"&");
+    .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/&amp;/g,"&");
 }
 async function docxToText(bytes){return docxXmlText(decodeText(await unzipEntry(bytes,"word/document.xml")));}
 function clipFileText(text){

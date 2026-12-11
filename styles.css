@@ -944,15 +944,16 @@ body.bubbles .msg.bot.tinted .msg-body,body.has-bg .msg.bot.tinted .msg-body{bor
 .msg.bot.has-who>*{grid-column:2}
 .msg.bot.has-who>.who{display:contents}
 .msg.bot.has-who>.msg-actions{grid-column:1/-1}
-.msg.bot.has-who>.who .av{grid-column:1;grid-row:1/span 8;width:32px;height:32px;font-size:16px}
+.msg.bot.has-who>.who .av{grid-column:1;grid-row:1/span 2;width:32px;height:32px;font-size:16px}
 .who-text{display:flex;align-items:baseline;gap:8px;min-width:0}
 .msg.bot.has-who>.who .who-text{grid-column:2;grid-row:1}
 /* Technical details (model, tokens) only on request */
 body:not(.show-tech) .reply-meta .tok{display:none}
 /* Quiet reply row: bigger thumb targets, rarer actions under ⋯ with labels */
 .msg .copy-msg{width:40px;height:40px;border-radius:20px}
-.msg .msg-actions.has-versions .copy-msg{width:37px}
-.msg .msg-actions.has-versions .ver{width:30px}
+.msg .msg-actions.has-versions{gap:0}
+.msg .msg-actions.has-versions .copy-msg{width:35px}
+.msg .msg-actions.has-versions .ver{width:28px}
 .act-dots[aria-expanded="true"]{color:var(--accent);background:var(--accent-soft)}
 .act-more{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 2px 6px}
 .act-more[hidden]{display:none}
