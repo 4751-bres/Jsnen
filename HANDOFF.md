@@ -136,7 +136,7 @@ Nothing is required. Open ideas, none started:
 - Dark style setting (`appearance.dark`: charcoal default, amoled, warm, midnight) sets `data-dark` on `<html>` when the theme is dark; palettes live at the end of `styles.css`. Outside Midnight `darkBubbleVars` mixes the accent into the user bubble.
 - `appearance.tech` (Show technical details) brings back model and tokens in the header and reply meta; off by default.
 - Replies with a speaker line get `.has-who` (kept in `updateChatRow` via `d._hasWho`): a grid with the avatar in a left column.
-- Reply row: regenerate, rewrite, copy, then ⋯ (`.act-dots`) toggling `.act-more` with labelled Read aloud, Bookmark, Add to memory, Edit, Delete. User messages keep all icons inline.
+- Reply row: versions, regenerate, rewrite, copy, bookmark, edit, delete, then ⋯ (`.act-dots`) toggling `.act-more` with labelled Read aloud and Add to memory; ⋯ hides when both are off. Every row button except Copy and ⋯ gets `data-chat-action` after it is added, so Stop re-enables it. Settings has Read aloud, Pin to story memory and Bookmark toggles (`hide-speak`, `hide-pin`, `hide-star`).
 - Composer markup is `.composer > .composer-pill`. Settings (`#setBtn`) moved into the Chats drawer header. Agents with no chat, not pinned and not open fold under "More agents" (`showUnused`).
 
 ## New-device password (2026.12.10j)
